@@ -21,7 +21,7 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
 
     init(resources: URL, workspace: Workspace, dataStore: WKWebsiteDataStore) throws {
         self.workspace = workspace
-        let page = resources.appendingPathComponent("dist/index.html").standardizedFileURL
+        let page = resources.appendingPathComponent("dist/index.html").standardizedFileURL.resolvingSymlinksInPath()
         self.page = page
         guard FileManager.default.isReadableFile(atPath: page.path) else {
             throw WorkspaceError("The bundled dist/index.html is missing.")
@@ -44,7 +44,7 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
 
     private func isTrusted(_ url: URL?) -> Bool {
         guard let url = url, url.isFileURL, url.query == nil, url.fragment == nil else { return false }
-        return url.standardizedFileURL == page
+        return url.standardizedFileURL.resolvingSymlinksInPath().path == page.path
     }
 
     func webView(_ webView: WKWebView, decidePolicyFor action: WKNavigationAction,

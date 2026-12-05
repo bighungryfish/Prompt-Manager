@@ -27,10 +27,15 @@ func runSmoke() throws {
     window.makeKeyAndOrderFront(nil)
     host.load()
 
-    func waitFor(_ condition: () -> Bool) throws {
+    func waitFor(_ stage: String, _ condition: () -> Bool) throws {
         let deadline = Date().addingTimeInterval(30)
         while !condition() {
-            guard Date() < deadline else { throw WorkspaceError("Timed out waiting for WebKit") }
+            guard Date() < deadline else {
+                throw WorkspaceError("Timed out during \(stage); URL=\(host.webView.url?.absoluteString ?? "nil"), loading=\(host.webView.isLoading)")
+            }
+            if let event = NSApp.nextEvent(matching: .any, until: .distantPast, inMode: .default, dequeue: true) {
+                NSApp.sendEvent(event)
+            }
             RunLoop.current.run(until: Date().addingTimeInterval(0.025))
         }
     }
@@ -43,11 +48,13 @@ func runSmoke() throws {
             failure = error
             complete = true
         }
-        try waitFor { complete }
+        try waitFor("JavaScript: " + String(script.prefix(64))) { complete }
         if let failure = failure { throw failure }
         return value
     }
-    try waitFor { host.webView.url == host.page && !host.webView.isLoading }
+    try waitFor("loading bundled workbench") {
+        host.webView.url?.standardizedFileURL.resolvingSymlinksInPath().path == host.page.path && !host.webView.isLoading
+    }
     try require(try evaluate("window.pmInitialRead") as? String == #"{"revision":0,"data":null}"#,
                 "Bridge unavailable before dist scripts")
     try require(try evaluate("document.querySelector('.cm-editor') !== null") as? Bool == true,
@@ -79,10 +86,10 @@ func runSmoke() throws {
                 context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { throw WorkspaceError("Missing click event") }
             NSApp.sendEvent(event)
         }
-        try waitFor { NSPasteboard.general.string(forType: .string) == expected }
+        try waitFor("copy button to system pasteboard") { NSPasteboard.general.string(forType: .string) == expected }
         _ = try evaluate("const field = document.createElement('textarea'); document.body.append(field); field.focus(); void 0")
         try require(NSApp.sendAction(NSSelectorFromString("paste:"), to: nil, from: nil), "Paste action unavailable")
-        try waitFor { (try? evaluate("document.activeElement.value") as? String) == expected }
+        try waitFor("pasting into focused editor") { (try? evaluate("document.activeElement.value") as? String) == expected }
         print("Copy Draft and native paste round-tripped the original text.")
     }
     _ = try evaluate("""
