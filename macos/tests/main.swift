@@ -121,12 +121,14 @@ func runSmoke() throws {
     print("WKWebView document-start bridge, offline editor, UI save, SQLite CAS and peer reads passed.")
 }
 
-_ = NSApplication.shared
-NSApp.setActivationPolicy(.accessory)
-NSApp.finishLaunching()
-do {
-    try runSmoke()
-} catch {
-    fputs("Mac smoke failed: \(error.localizedDescription)\n", stderr)
-    exit(1)
+MainActor.assumeIsolated {
+    _ = NSApplication.shared
+    NSApp.setActivationPolicy(.accessory)
+    NSApp.finishLaunching()
+    do {
+        try runSmoke()
+    } catch {
+        fputs("Mac smoke failed: \(error.localizedDescription)\n", stderr)
+        exit(1)
+    }
 }
