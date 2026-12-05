@@ -1,6 +1,8 @@
 # 通过 Agent 管理 Prompt Manager
 
-安装 Node.js 22.13 或更高版本，首次打开一次桌面客户端以创建工作区或迁移 Windows 旧数据。桌面端与服务应使用同一操作系统账户。服务由 Agent 通过标准输入输出启动，可以在桌面窗口关闭时工作。
+安装 **Node.js 22.13 或更高版本**。默认推荐 **桌面端 + MCP**，可以在面板中查看 Agent 创建的正文、版本及评分。如果只用 Agent，下载并解压 [MCP 独立包](https://github.com/bighungryfish/Prompt-Manager/releases/download/mcp-v1.1.0/Prompt-Manager-MCP.zip)，保留完整的 `mcp/` 目录。
+
+独立包首次由 Agent 启动时会创建空工作区。有现成的 SQLite 工作区时会直接读取。以后在同一系统账户下安装并打开桌面端，就能看到之前的提示词。使用桌面端 0.1.0 随包的旧服务，或需要迁移早期 Windows WebView2 数据时，请先打开一次桌面端。
 
 ## 连接
 
@@ -11,6 +13,20 @@ node mcp/build/server.cjs --print-config
 ```
 
 这条命令输出使用本机绝对路径的 JSON。将其中的 `prompt-manager` 条目加入 Agent 的 MCP 配置并重新连接。若客户端按字段配置，传输选择 **stdio**，命令填输出的 `command`，参数填 `args`，整条文件路径作为一个参数。移动发行包后重新生成配置即可。
+
+使用 Codex CLI 时，在包含 `mcp/` 的目录执行以下对应命令，然后让 Agent「列出我的项目」。第一次返回空列表是正常的，接着可以让它创建项目、模块和提示词。
+
+Windows PowerShell：
+
+```powershell
+codex mcp add prompt-manager -- (Get-Command node).Source (Resolve-Path mcp/build/server.cjs).Path
+```
+
+macOS / Linux：
+
+```sh
+codex mcp add prompt-manager -- "$(command -v node)" "$PWD/mcp/build/server.cjs"
+```
 
 从源码使用时先在仓库根目录运行：
 
@@ -41,4 +57,4 @@ npm test --prefix mcp
 
 ## 工作区位置
 
-默认使用本机桌面端的 SQLite 文件。测试或多个独立工作区可以通过 `PROMPT_MANAGER_DB` 同时为客户端与 MCP 指定同一绝对文件路径。首次启动顺序依然是先桌面端、再由 Agent 连接。浏览器单文件工作区独立保存。
+Windows 默认数据库为 `%LOCALAPPDATA%\Prompt Manager\workspace.sqlite3`，macOS 为 `~/Library/Application Support/Prompt Manager/workspace.sqlite3`，Linux 为 `${XDG_DATA_HOME:-$HOME/.local/share}/Prompt Manager/workspace.sqlite3`。通过 `PROMPT_MANAGER_DB` 可以指定其他数据库的绝对路径。连接自定义工作区时，桌面端与 MCP 使用相同设置。浏览器体验版的数据单独保存。

@@ -24,13 +24,15 @@ test('stdio client manages the shared workspace and loads both offline skills', 
   try {
     await client.connect(transport);
     assert.ok((await client.listTools()).tools.some(t=>t.name==='score_prompt'));
-    assert.ok((await call('list_workspace')).isError);
-    db=new DatabaseSync(file);
-    db.prepare('INSERT INTO workspace VALUES(1,1,?)').run(JSON.stringify({projects:[],deletedProjects:[],branches:{}}));
+    db=new DatabaseSync(file,{readOnly:true});
+    assert.deepEqual(JSON.parse(db.prepare('SELECT data FROM workspace WHERE id=1').get().data).projects,[]);
+    assert.deepEqual(await ok('list_workspace'),[]);
     const project=await ok('create_project',{name:'测试'});
     const mod=await ok('create_module',{projectId:project.id,name:'模块'});
     const draft={moduleId:mod.id,name:'摘要',body:'  总结 {{input}}。\n'};
     const {id}=await ok('create_prompt',draft);
+    const firstDraft=JSON.parse(db.prepare('SELECT data FROM workspace WHERE id=1').get().data);
+    assert.deepEqual([firstDraft.projectId,firstDraft.moduleId,firstDraft.promptId],[project.id,mod.id,id]);
     assert.equal((await ok('search_prompts',{query:'{{input}}'}))[0].id,id);
     const unchanged=db.prepare('SELECT revision FROM workspace').get().revision;
     for(const [skill,name] of [['optimize','optimize_prompt'],['evaluate','evaluate_prompt']]){
@@ -48,6 +50,17 @@ test('stdio client manages the shared workspace and loads both offline skills', 
     assert.ok((await call('score_prompt',{id,expectedBody:draft.body,scores,note:''})).isError);
     assert.equal((await ok('score_prompt',{id,expectedBody:body,scores,note:'缺少空输入约定。'})).average,80);
     const v=await ok('save_version',{id,title:'已评分',note:'验收',expectedBody:body});
+    const saved=db.prepare('SELECT revision,data FROM workspace WHERE id=1').get();
+    const peer=new Client({name:'second-agent',version:'1'});
+    try {
+      await peer.connect(new StdioClientTransport({command:process.execPath,args:[service],env:{PROMPT_MANAGER_DB:file}}));
+      const response=await peer.callTool({name:'get_prompt',arguments:{id}});
+      const reopened=JSON.parse(response.content[0].text);
+      assert.equal(reopened.body,body);
+      assert.deepEqual(reopened.review.scores,scores);
+      assert.equal(reopened.versions[0].id,v.id);
+      assert.deepEqual(db.prepare('SELECT revision,data FROM workspace WHERE id=1').get(),saved);
+    } finally {await peer.close();}
     await ok('update_prompt',{id,expectedBody:body,body:'下一稿'});
     assert.equal((await ok('get_prompt',{id})).review,null);
     assert.deepEqual((await ok('get_version',{id,versionId:v.id})).review.scores,scores);

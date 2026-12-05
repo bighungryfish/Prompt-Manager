@@ -4,6 +4,15 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 
 **当前客户端版本 0.1.0** · Windows x64 · macOS 14.4+（Apple Silicon / Intel）· MIT
 
+## 选择使用方式
+
+| 方式 | 适合谁 | 第一次使用 |
+| --- | --- | --- |
+| **桌面端 + MCP（推荐）** | 希望有可视化面板，能直接查看 Agent 的修改、对照版本和核对评分 | 安装并打开桌面端，再按下文接入随包的 MCP。Windows 可在安装向导里选择目录，Mac 默认安装到「应用程序」。[下载桌面端](https://github.com/bighungryfish/Prompt-Manager/releases/latest) |
+| **仅 MCP** | 主要通过 Codex 等 Agent 管理提示词 | 安装 Node.js 22.13+，解压独立 ZIP 并连接 Agent。首次启动服务会自动创建空工作区，可直接让 Agent 创建第一条提示词。[下载 MCP 独立包](https://github.com/bighungryfish/Prompt-Manager/releases/download/mcp-v1.1.0/Prompt-Manager-MCP.zip) |
+
+两种方式使用同一份本机数据库。先用独立 MCP，再在同一台电脑、同一系统账户下打开桌面端，项目、正文、已保存的版本和评分会直接出现在面板中。若设置过 `PROMPT_MANAGER_DB`，两端需指向同一个绝对路径。
+
 ## 从一条客服提示词开始
 
 一条「判断工单类型和优先级」的指令，很容易在“急！请马上回复！”这样的输入上产生分歧。用 Prompt Manager 迭代它，可以保留每次改动的原因：
@@ -16,7 +25,7 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 
 评分窗口里的左右两侧可以独立滚动。图中的 66 分来自内置示例；实际工作中可以由你手动打分，也可以让 Agent 按同一套量表评估。
 
-## 选择使用方式
+## 平台与安装
 
 | 入口 | 如何开始 | 数据保存在何处 |
 | --- | --- | --- |
@@ -39,7 +48,7 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 
 ## 让 Agent 管理同一个工作区
 
-桌面端和 MCP 服务读写同一份本机数据。首次接入前，先启动一次桌面客户端，创建或迁移工作区。之后即使关闭窗口，Agent 仍可查找和更新提示词。调用 MCP 需要 **Node.js 22.13 或更高版本**。
+调用 MCP 需要 **Node.js 22.13 或更高版本**。使用桌面端 0.1.0 随包的服务时，首次请先打开一次 App；使用独立包时，由 MCP 自动初始化。已有 SQLite 工作区会直接复用。若从早期仅有 WebView2 数据的 Windows 原型升级，请先打开一次桌面端，完成旧数据迁移。
 
 在包含已构建的 `mcp/` 的发行目录中运行以下命令，获取带有本机绝对路径的 stdio 配置。若使用源码，先执行下方的 MCP 构建步骤。
 
@@ -65,6 +74,8 @@ codex mcp add prompt-manager -- "$(command -v node)" "$PWD/mcp/build/server.cjs"
 
 连接后可以这样使用：
 
+> 在空工作区创建「客户体验」项目和「工单处理」模块，然后新建「客服工单分类」，正文写「根据工单内容判断问题类型，并引用原文说明依据」。
+
 > 在「客户体验」中找到「客服工单分类」，按五项标准评分。保留原有 JSON 字段，给我一份优化稿，先让我看。
 >
 > 将这份优化稿写回草稿，重新评分，把理由一起保存，再存一个名为「增加优先级规则」的版本。
@@ -77,6 +88,7 @@ codex mcp add prompt-manager -- "$(command -v node)" "$PWD/mcp/build/server.cjs"
 | --- | --- |
 | Windows | `%LOCALAPPDATA%\Prompt Manager\workspace.sqlite3` |
 | macOS | `~/Library/Application Support/Prompt Manager/workspace.sqlite3` |
+| Linux（仅 MCP） | `$XDG_DATA_HOME/Prompt Manager/workspace.sqlite3`，未设置时使用 `~/.local/share/Prompt Manager/workspace.sqlite3` |
 
 备份或迁移时，先退出桌面端并停止连接该库的 MCP 服务，再复制数据库。恢复前保留目标工作区的备份。可使用 `PROMPT_MANAGER_DB` 为桌面端与 MCP 指定同一个绝对路径。旧版 Windows 客户端首次升级时会迁移原 WebView2 工作区。浏览器体验版独立存储，清除浏览器站点数据会清除该工作区。
 
@@ -116,6 +128,8 @@ npm ci --prefix mcp
 npm run build --prefix mcp
 npm test --prefix mcp
 ```
+
+运行 `npm run package --prefix mcp` 可生成 `mcp/build/Prompt-Manager-MCP.zip`。ZIP 包含服务、内置技能、接入说明与许可，解压后无需安装 npm 依赖。打包在 Windows 使用系统 tar.exe，在 macOS、Linux 使用 zip。
 
 | 目录 | 内容 |
 | --- | --- |

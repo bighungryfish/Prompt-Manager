@@ -65,12 +65,16 @@ export function registerManagement(register) {
   });
   register('create_module','在项目中新建模块。',{projectId:id,name},true,(db,a)=>{
     const {project}=find(db,'project',a.projectId);unique(project.modules,a.name);
-    const item={id:randomUUID(),name:a.name};project.modules.push(item);return item;
+    const item={id:randomUUID(),name:a.name};project.modules.push(item);
+    if(db.projectId===project.id && !db.moduleId)db.moduleId=item.id;
+    return item;
   });
   register('create_prompt','在模块中新建提示词。',{moduleId:id,name,body:text},true,(db,a)=>{
     const {project}=find(db,'module',a.moduleId);
     unique(project.prompts.filter(p=>p.moduleId===a.moduleId),a.name);
-    const p={id:randomUUID(),...a,versions:[]};project.prompts.push(p);return {id:p.id};
+    const p={id:randomUUID(),...a,versions:[]};project.prompts.push(p);
+    if(db.moduleId===a.moduleId && !db.promptId)db.promptId=p.id;
+    return {id:p.id};
   });
   register('rename_item','重命名项目、模块或提示词。',{kind,id,name},true,(db,a)=>{
     const {item,siblings}=find(db,a.kind,a.id);unique(siblings,a.name,item);item.name=a.name;return {id:item.id,name:item.name};
