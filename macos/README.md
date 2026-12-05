@@ -23,7 +23,7 @@ If another client changes the workspace during a save, the workbench offers conf
 
 ## MCP client
 
-Install **Node.js 22.13.0 or later**. For the server bundled with desktop 0.1.0, open the app once to initialize the workspace. The [standalone MCP package](https://github.com/bighungryfish/Prompt-Manager/releases/download/mcp-v1.1.0/Prompt-Manager-MCP.zip) can initialize the same workspace before you install the app. Point the client's stdio command at the absolute path to Node, and pass the absolute path to the extracted `mcp/build/server.cjs` as its argument. Keep `mcp/skills/` beside `mcp/build/`. To print a config with resolved executable paths, run this from the extracted ZIP directory.
+Install **Node.js 22.13.0 or later**. Both the bundled MCP and the [MCP download](https://github.com/bighungryfish/Prompt-Manager/releases/latest/download/Prompt-Manager-MCP.zip) can initialize the same workspace before you install the app. Point the client's stdio command at the absolute path to Node, and pass the absolute path to the extracted `mcp/build/server.cjs` as its argument. Keep `mcp/skills/` beside `mcp/build/`. To print a config with resolved executable paths, run this from the extracted ZIP directory.
 
 ```sh
 node mcp/build/server.cjs --print-config

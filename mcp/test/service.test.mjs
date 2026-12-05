@@ -23,6 +23,10 @@ test('stdio client manages the shared workspace and loads both offline skills', 
   let db;
   try {
     await client.connect(transport);
+    const desktop=await readFile(new URL('../../dist/index.html',import.meta.url),'utf8');
+    const version=desktop.match(/id="client-version">([0-9]+\.[0-9]+\.[0-9]+)</)?.[1];
+    assert.ok(version,'Expected desktop version in the Settings panel');
+    assert.equal(client.getServerVersion().version,version,'App and MCP must ship with the same version');
     assert.ok((await client.listTools()).tools.some(t=>t.name==='score_prompt'));
     db=new DatabaseSync(file,{readOnly:true});
     assert.deepEqual(JSON.parse(db.prepare('SELECT data FROM workspace WHERE id=1').get().data).projects,[]);

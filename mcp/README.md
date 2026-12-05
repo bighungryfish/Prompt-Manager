@@ -1,8 +1,10 @@
-# 通过 Agent 管理 Prompt Manager
+# Prompt Manager MCP
 
-安装 **Node.js 22.13 或更高版本**。默认推荐 **桌面端 + MCP**，可以在面板中查看 Agent 创建的正文、版本及评分。如果只用 Agent，下载并解压 [MCP 独立包](https://github.com/bighungryfish/Prompt-Manager/releases/download/mcp-v1.1.0/Prompt-Manager-MCP.zip)，保留完整的 `mcp/` 目录。
+版本 **0.1.0**。
 
-独立包首次由 Agent 启动时会创建空工作区。有现成的 SQLite 工作区时会直接读取。以后在同一系统账户下安装并打开桌面端，就能看到之前的提示词。使用桌面端 0.1.0 随包的旧服务，或需要迁移早期 Windows WebView2 数据时，请先打开一次桌面端。
+安装 **Node.js 22.13 或更高版本**。默认推荐 **桌面端 + MCP**，可以在面板中查看 Agent 创建的正文、版本及评分。如果只用 Agent，下载并解压 [MCP 压缩包](https://github.com/bighungryfish/Prompt-Manager/releases/latest/download/Prompt-Manager-MCP.zip)，保留完整的 `mcp/` 目录。
+
+Agent 首次启动 MCP 时会创建空工作区。有现成的 SQLite 工作区时会直接读取。以后在同一系统账户下安装并打开桌面端，就能看到之前的提示词。需要迁移早期 Windows WebView2 数据时，请先打开一次桌面端。
 
 ## 连接
 

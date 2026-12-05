@@ -2,16 +2,16 @@
 
 Prompt Manager 是一个本地优先的提示词工作台。你可以按项目整理常用提示词，边读边评，保存值得复用的版本。接入 Codex 等支持 MCP 的 Agent 后，也可以直接用一句话查找、优化或评分，再回到桌面客户端核对结果。
 
-**当前客户端版本 0.1.0** · Windows x64 · macOS 14.4+（Apple Silicon / Intel）· MIT
+**App 与 MCP 版本 0.1.0** · Windows x64 · macOS 14.4+（Apple Silicon / Intel）· MIT
 
 ## 选择使用方式
 
 | 方式 | 适合谁 | 第一次使用 |
 | --- | --- | --- |
 | **桌面端 + MCP（推荐）** | 希望有可视化面板，能直接查看 Agent 的修改、对照版本和核对评分 | 安装并打开桌面端，再按下文接入随包的 MCP。Windows 可在安装向导里选择目录，Mac 默认安装到「应用程序」。[下载桌面端](https://github.com/bighungryfish/Prompt-Manager/releases/latest) |
-| **仅 MCP** | 主要通过 Codex 等 Agent 管理提示词 | 安装 Node.js 22.13+，解压独立 ZIP 并连接 Agent。首次启动服务会自动创建空工作区，可直接让 Agent 创建第一条提示词。[下载 MCP 独立包](https://github.com/bighungryfish/Prompt-Manager/releases/download/mcp-v1.1.0/Prompt-Manager-MCP.zip) |
+| **仅 MCP** | 主要通过 Codex 等 Agent 管理提示词 | 安装 Node.js 22.13+，解压 MCP 压缩包 并连接 Agent。首次启动服务会自动创建空工作区，可直接让 Agent 创建第一条提示词。[下载 MCP](https://github.com/bighungryfish/Prompt-Manager/releases/latest/download/Prompt-Manager-MCP.zip) |
 
-两种方式使用同一份本机数据库。先用独立 MCP，再在同一台电脑、同一系统账户下打开桌面端，项目、正文、已保存的版本和评分会直接出现在面板中。若设置过 `PROMPT_MANAGER_DB`，两端需指向同一个绝对路径。
+两种方式使用同一份本机数据库。先通过 MCP 创建提示词，再在同一台电脑、同一系统账户下打开桌面端，项目、正文、已保存的版本和评分会直接出现在面板中。若设置过 `PROMPT_MANAGER_DB`，两端需指向同一个绝对路径。
 
 ## 从一条客服提示词开始
 
@@ -48,7 +48,7 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 
 ## 让 Agent 管理同一个工作区
 
-调用 MCP 需要 **Node.js 22.13 或更高版本**。使用桌面端 0.1.0 随包的服务时，首次请先打开一次 App；使用独立包时，由 MCP 自动初始化。已有 SQLite 工作区会直接复用。若从早期仅有 WebView2 数据的 Windows 原型升级，请先打开一次桌面端，完成旧数据迁移。
+调用 MCP 需要 **Node.js 22.13 或更高版本**。MCP 首次启动时会自动创建空工作区。已有 SQLite 工作区会直接复用。若从早期仅有 WebView2 数据的 Windows 原型升级，请先打开一次桌面端，完成旧数据迁移。
 
 在包含已构建的 `mcp/` 的发行目录中运行以下命令，获取带有本机绝对路径的 stdio 配置。若使用源码，先执行下方的 MCP 构建步骤。
 
@@ -137,7 +137,7 @@ npm test --prefix mcp
 | `desktop/`、`macos/` | Windows 和 macOS 原生宿主、工作区桥接与打包脚本 |
 | `mcp/` | stdio 服务、管理工具、优化与评分技能及协议测试 |
 
-维护者发布新版时，更新 `dist/index.html` 中的 `client-version`，两个平台的构建脚本会使用该版本号。创建形如 `v0.1.1` 的正式 GitHub Release，设为 Latest，并按上表文件名上传平台 ZIP，已安装客户端即可在设置里发现新版。
+维护者发布新版时，同步更新 `dist/index.html` 中的 `client-version`、`mcp/package.json` 与锁文件中的项目版本，并运行 MCP 测试核对协议返回值。创建形如 `v0.1.1` 的正式 GitHub Release，设为 Latest，并上传 Windows、Mac 两套安装包与 ZIP，以及 `Prompt-Manager-MCP.zip`，已安装客户端即可在设置里发现新版。
 
 ## 参考项目 · Prompt Optimizer
 
