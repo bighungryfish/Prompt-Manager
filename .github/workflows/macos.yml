@@ -35,6 +35,15 @@ jobs:
           echo "MCP_PACKAGE_DIR=$RUNNER_TEMP/mcp" >> "$GITHUB_ENV"
       - run: node --test macos/tests/bridge.test.cjs
       - run: bash macos/build.sh
+      - name: Verify default installer destinations and installed version
+        run: |
+          sudo installer -pkg macos/build/Prompt-Manager-macOS-universal.pkg -target /
+          app="/Applications/Prompt Manager.app"
+          codesign --verify --strict "$app"
+          xcrun lipo "$app/Contents/MacOS/PromptManager" -verify_arch arm64 x86_64
+          cmp "$app/Contents/Resources/dist/index.html" "macos/build/Prompt Manager.app/Contents/Resources/dist/index.html"
+          grep -Fq 'name="release-repository" content="bighungryfish/Prompt-Manager"' "$app/Contents/Resources/dist/index.html"
+          node "/Library/Application Support/Prompt Manager/mcp/build/server.cjs" --print-config
       - run: bash macos/smoke.sh
         env:
           PROMPT_MANAGER_TEST_CLIPBOARD: '1'
@@ -42,4 +51,6 @@ jobs:
         if: matrix.runner == 'macos-15'
         with:
           name: Prompt-Manager-macOS-universal
-          path: macos/build/Prompt-Manager-macOS-universal.zip
+          path: |
+            macos/build/Prompt-Manager-macOS-universal.zip
+            macos/build/Prompt-Manager-macOS-universal.pkg

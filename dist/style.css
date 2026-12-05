@@ -1,4 +1,5 @@
 /* Prompt Manager · 工作台 */
+#official-source[hidden] { display:none; }
 .settings-entry { margin-top:auto; padding-top:.55rem; border-top:1px solid var(--line); }
 #open-settings { display:flex; gap:.55rem; align-items:center; width:100%; padding-inline:.6rem; color:var(--muted); }
 #open-settings:hover, .settings-heading button:hover { background:var(--mist); color:var(--ink); }

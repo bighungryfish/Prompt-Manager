@@ -21,8 +21,8 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 | 入口 | 如何开始 | 数据保存在何处 |
 | --- | --- | --- |
 | 浏览器快速体验 | 下载或克隆仓库，用现代浏览器打开 `dist/index.html`，保留同目录资源 | 当前浏览器的本地存储 |
-| Windows 桌面端 | 从源码构建，或从 Releases 获取已发布的 `Prompt-Manager-Windows-x64.zip`。完整解压后运行 `Prompt Manager.exe` | 当前 Windows 用户的 SQLite 工作区 |
-| macOS 桌面端 | 在 Mac 上构建，或从 Releases 获取已发布的 `Prompt-Manager-macOS-universal.zip`，解压后将应用移入「应用程序」 | 当前 macOS 用户的 SQLite 工作区 |
+| Windows 桌面端 | 下载 `Prompt-Manager-Windows-x64-Setup.exe`，在安装向导选择目录，通过开始菜单启动。也可用 ZIP 便携版 | 当前 Windows 用户的 SQLite 工作区 |
+| macOS 桌面端 | 下载 `Prompt-Manager-macOS-universal.pkg`，安装后在「应用程序」打开；也可用通用架构 ZIP | 当前 macOS 用户的 SQLite 工作区 |
 
 可以直接从本仓库体验网页或构建客户端。可下载的安装包以 [GitHub Releases](https://github.com/bighungryfish/Prompt-Manager/releases) 为准。Windows 桌面端依赖 Edge WebView2 Runtime 和 .NET Framework 4.6.2 或更高版本。Mac 构建包含本地签名，详见 [macOS 构建与验收说明](macos/README.md)。
 
@@ -35,7 +35,7 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 | 看清两版差异 | **展开对照**后，两侧显示纯文本。可以拖动分隔线、打开差异高亮，或折叠相同行。 |
 | 记录提示词质量 | **提示词评估**从目标清晰度、指令完备度、结构可执行性、歧义控制、稳健性五项打分，每项 0–100 分，五项等权。评分对应当时的正文。 |
 | 找回误删内容 | 在侧栏**回收站**恢复项目、模块和提示词。支持批量恢复和彻底删除。 |
-| 更新客户端 | 打开**设置 → 检查更新**。发现新正式版后可下载对应平台的包；退出应用，解压替换即可。工作区保存在应用目录之外。 |
+| 更新客户端 | 在**设置 → 更新来源**查看官方 GitHub 仓库。点击**检查更新**下载对应系统的安装包，退出客户端再运行安装程序。便携版可在发布页下载 ZIP。 |
 
 ## 让 Agent 管理同一个工作区
 
@@ -48,6 +48,8 @@ node mcp/build/server.cjs --print-config
 ```
 
 将输出的 `prompt-manager` 条目加入 Agent 的 MCP 配置。使用 Codex CLI 时，也可以在该目录直接注册：
+
+通过安装向导安装后，Windows 的 `mcp` 目录就在所选安装目录中；macOS 安装包把它放在 `/Library/Application Support/Prompt Manager/mcp`。请在包含 `mcp` 的目录执行命令。
 
 **Windows PowerShell**
 
@@ -93,6 +95,8 @@ powershell -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1
 
 脚本会准备 MCP 依赖并校验下载的 WebView2 SDK。输出为 `desktop/build/Prompt Manager/Prompt Manager.exe` 和同目录上一级的 Windows 发行包。
 
+制作带路径选择和卸载向导的安装包，需要 NSIS 3。执行 `desktop/build-installer.ps1`，在 `desktop/build/` 获取 `Prompt-Manager-Windows-x64-Setup.exe`。默认安装在当前用户的 `%LOCALAPPDATA%\Programs\Prompt Manager`。
+
 **macOS**。安装 Xcode Command Line Tools 及 macOS 14.4+ SDK。在 Mac 上运行：
 
 ```sh
@@ -101,7 +105,7 @@ npm run build --prefix mcp
 bash macos/build.sh
 ```
 
-输出为 `macos/build/Prompt Manager.app` 和通用架构 ZIP。只需桌面应用时可直接运行 `bash macos/build.sh --app-only`。
+输出为 `macos/build/Prompt Manager.app`、通用架构 ZIP 和 PKG。PKG 将应用装入 `/Applications`。当前应用使用本地签名，PKG 尚未使用 Developer ID 签名或办理 Apple 公证。只需桌面应用时可直接运行 `bash macos/build.sh --app-only`。
 
 **开发与测试**。修改编辑器源码后重建前端资源。开发 MCP 时运行协议测试。Mac 原生窗口及剪贴板的验证步骤见 [macOS 说明](macos/README.md)。
 
@@ -120,6 +124,10 @@ npm test --prefix mcp
 | `mcp/` | stdio 服务、管理工具、优化与评分技能及协议测试 |
 
 维护者发布新版时，更新 `dist/index.html` 中的 `client-version`，两个平台的构建脚本会使用该版本号。创建形如 `v0.1.1` 的正式 GitHub Release，设为 Latest，并按上表文件名上传平台 ZIP，已安装客户端即可在设置里发现新版。
+
+## 参考项目 · Prompt Optimizer
+
+Prompt Manager 的提示词优化流程和评分量表参考了 [Prompt Optimizer（linshenkx/prompt-optimizer）](https://github.com/linshenkx/prompt-optimizer)。感谢上游作者及贡献者。两份内置 MCP 技能基于该项目 [MIT 许可时期的模板](https://github.com/linshenkx/prompt-optimizer/tree/93c37090846dd7ba9619a0ebc152f205624df9f1) 适配，并补充了本地草稿、版本与评分写回流程。具体参考文件和许可见[优化技能](mcp/skills/optimize/SKILL.md)及[评分技能](mcp/skills/evaluate/SKILL.md)。
 
 ## 参与贡献与许可
 

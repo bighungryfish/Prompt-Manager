@@ -71,10 +71,20 @@ if [[ "$mode" == release ]]; then
     cp "$here/README.md" "$package/README.md"
     ditto -c -k --norsrc "$package" "$temp/Prompt-Manager-macOS-universal.zip"
     unzip -tq "$temp/Prompt-Manager-macOS-universal.zip"
+    payload="$temp/installer-root"
+    mkdir -p "$payload/Applications" "$payload/Library/Application Support/Prompt Manager"
+    ditto "$app" "$payload/Applications/Prompt Manager.app"
+    ditto "$package/mcp" "$payload/Library/Application Support/Prompt Manager/mcp"
+    pkgbuild --analyze --root "$payload" "$temp/components.plist"
+    /usr/libexec/PlistBuddy -c 'Set :0:BundleIsRelocatable false' "$temp/components.plist"
+    pkgbuild --root "$payload" --component-plist "$temp/components.plist" --install-location / \
+        --identifier app.promptmanager.installer --version "$client_version" --ownership recommended \
+        "$temp/Prompt-Manager-macOS-universal.pkg"
+    mv -f "$temp/Prompt-Manager-macOS-universal.pkg" "$out/"
     mv -f "$temp/Prompt-Manager-macOS-universal.zip" "$out/"
 fi
 # Move the complete signed bundle into place without merging old resources.
 if [[ -e "$out/Prompt Manager.app" ]]; then mv "$out/Prompt Manager.app" "$temp/previous.app"; fi
 mv "$app" "$out/"
 echo "$out/Prompt Manager.app"
-if [[ "$mode" == release ]]; then echo "$out/Prompt-Manager-macOS-universal.zip"; fi
+if [[ "$mode" == release ]]; then printf '%s\n' "$out/Prompt-Manager-macOS-universal.zip" "$out/Prompt-Manager-macOS-universal.pkg"; fi

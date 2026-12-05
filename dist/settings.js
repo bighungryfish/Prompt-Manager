@@ -22,6 +22,12 @@
 
   if (official) {
     byId('update-source').hidden = true;
+    const repo = repository(official);
+    if (repo) {
+      byId('official-repo').href = 'https://github.com/' + repo;
+      byId('official-repo').textContent = repo;
+      byId('official-source').hidden = false;
+    }
   } else {
     try { source.value = localStorage.getItem(preference) || ''; } catch {}
   }
@@ -74,14 +80,18 @@
         return;
       }
       const assets = Array.isArray(release.assets) ? release.assets : [];
-      const filename = /Windows/i.test(navigator.userAgent) ? 'Prompt-Manager-Windows-x64.zip'
-        : /Macintosh/i.test(navigator.userAgent) ? 'Prompt-Manager-macOS-universal.zip' : '';
-      const download = filename && assets.some(asset => asset.name === filename && asset.state === 'uploaded');
+      const candidates = /Windows/i.test(navigator.userAgent)
+        ? ['Prompt-Manager-Windows-x64-Setup.exe', 'Prompt-Manager-Windows-x64.zip']
+        : /Macintosh/i.test(navigator.userAgent)
+          ? ['Prompt-Manager-macOS-universal.pkg', 'Prompt-Manager-macOS-universal.zip'] : [];
+      const filename = candidates.find(name => assets.some(asset => asset.name === name && asset.state === 'uploaded'));
       const base = 'https://github.com/' + repo + '/releases/';
       const tag = encodeURIComponent(release.tag_name);
-      link.href = download ? base + 'download/' + tag + '/' + filename : base + 'tag/' + tag;
-      link.textContent = download ? '下载新版' : '查看发布页';
-      status.textContent = '发现新版本 ' + release.tag_name + '。' + (download ? '下载后退出客户端，解压并替换原应用。' : '请前往发布页查看更新内容与下载选项。');
+      link.href = filename ? base + 'download/' + tag + '/' + filename : base + 'tag/' + tag;
+      link.textContent = filename ? '下载新版' : '查看发布页';
+      const nextStep = !filename ? '请前往发布页查看更新内容与下载选项。'
+        : filename.endsWith('.zip') ? '下载后退出客户端，解压并替换原应用。' : '下载后退出客户端，打开安装包完成更新。';
+      status.textContent = '发现新版本 ' + release.tag_name + '。' + nextStep;
       link.hidden = false;
     } catch (error) {
       if (pending === request) status.textContent = request.signal.aborted ? '检查超时，请重试。'
