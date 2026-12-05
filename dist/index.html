@@ -1,0 +1,66 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#182132">
+  <meta name="release-repository" content="bighungryfish/Prompt-Manager">
+  <link rel="icon" href="logo.svg" type="image/svg+xml">
+  <title>Prompt Manager · 提示词工作台</title>
+  <link rel="stylesheet" href="style.css">
+  <style>
+    .topname{margin-right:auto;padding-inline-start:1rem;border-inline-start:1px solid #526070;color:#d9e1e7;font-size:.88rem}
+    .top .local::before{content:"";width:.48rem;height:.48rem;border-radius:50%;background:#90cbb1}
+    .sectionicon{color:#9c4a16;margin-inline-end:.3rem}
+    pre.output{background:#203347;color:#ddf1eb;border:0;border-left:4px solid #ed9d62;font:400 .92rem/1.9 var(--mono);padding:1.15rem;min-height:11rem}
+    .expect p{margin:.25rem 0}.scale{display:flex;justify-content:space-between;margin:.2rem 0 1rem}
+    .snapshot{margin-top:1rem}.snapshot pre{white-space:pre-wrap;overflow-wrap:anywhere;margin:.25rem 0;padding:.6rem;background:#f2f5f8}
+    #expect,#note{min-height:4.4rem}.titlebar>.actions{margin:0}.field textarea.editor{min-height:9rem}
+    #dialog-title{font-size:1.25rem}#dialog-fields .field{margin-top:.6rem}
+    .tree .item>span:last-child{overflow-wrap:anywhere}.sidehead>label{font-weight:600}
+    @media(max-width:35rem){.topname{display:none}}
+  </style>
+</head>
+<body>
+  <header class="top"><div class="brand"><img class="brand-mark" src="logo.svg" alt="" width="32" height="32"> Prompt Manager</div><span class="topname">提示词工作台</span></header>
+  <div class="shell">
+    <aside class="side" aria-label="项目导航">
+      <div class="navigator-head"><h2>项目列表</h2><button class="secondary" data-do="newProject">＋ 新建项目</button></div>
+      <label class="search-project"><span class="sr-only">按名称搜索项目</span><input type="search" id="project-search" placeholder="搜索项目名称" autocomplete="off"></label>
+      <span class="sr-only" id="search-count" role="status"></span>
+      <nav id="tree" class="project-tree" aria-label="项目、模块和提示词"></nav>
+      <details class="project-bin" id="project-bin"><summary id="bin-title">回收站 <span id="bin-total">0</span></summary><button type="button" id="bin-mode" data-do="batchMode" hidden>批量操作</button><div id="bin-items"></div></details>
+      <footer class="settings-entry">
+        <span id="storage-state" role="status"></span>
+        <button type="button" id="open-settings" aria-haspopup="dialog"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round"><path d="m9.6 3-.5 2.4-1.6.9-2.3-.7-2.1 3.6 1.8 1.7v2.2l-1.8 1.7 2.1 3.6 2.3-.7 1.6.9.5 2.4h4.8l.5-2.4 1.6-.9 2.3.7 2.1-3.6-1.8-1.7v-2.2l1.8-1.7-2.1-3.6-2.3.7-1.6-.9-.5-2.4z"/><circle cx="12" cy="12" r="3.2"/></svg>设置</button>
+      </footer>
+    </aside>
+    <main id="workspace"></main>
+  </div>
+  <dialog id="dialog" aria-labelledby="dialog-title"><form id="dialog-form"><h1 id="dialog-title"></h1><div id="dialog-fields"></div><div class="actions"><button type="button" class="secondary" id="cancel">取消</button><button class="primary" id="submit">确定</button></div></form></dialog>
+  <dialog id="review-dialog" aria-labelledby="review-heading">
+    <header class="review-heading"><div><h1 id="review-heading">提示词评估</h1><p id="review-name"></p></div><button type="button" id="review-done" class="primary" autofocus>完成评分</button></header>
+    <div class="review-columns">
+      <section class="review-reading"><h2 id="reading-label">当前草稿</h2><pre id="review-body" aria-labelledby="reading-label" tabindex="0"></pre></section>
+      <section class="review-scoring" aria-label="分项评分"><div id="evaluation"></div><small class="review-source">评分依据 · <a id="rubric-source" target="_blank" rel="noopener">Prompt Optimizer</a></small></section>
+    </div>
+  </dialog>
+  <dialog id="settings-dialog" aria-labelledby="settings-title">
+    <header class="settings-heading"><h1 id="settings-title">设置</h1><form method="dialog"><button aria-label="关闭设置" autofocus>关闭</button></form></header>
+    <div class="settings-row"><span>当前版本</span><strong id="client-version">0.1.0</strong></div>
+    <div class="settings-row"><span>软件更新</span><button type="button" class="secondary" id="check-update">检查更新</button></div>
+    <p id="update-status" role="status"></p>
+    <a id="release-link" target="_blank" rel="noopener noreferrer" hidden></a>
+    <details id="update-source"><summary>更新来源</summary><label class="field">GitHub 发布仓库<input id="release-repo" type="text" placeholder="用户名/仓库名" autocomplete="off" spellcheck="false"></label></details>
+  </dialog>
+  <div id="notice" class="toast" role="status" hidden></div>
+  <dialog id="sync-dialog" aria-labelledby="sync-title">
+    <h2 id="sync-title">本地修改尚未同步</h2><p id="sync-reason"></p>
+    <label class="field">本地提示词正文<textarea id="sync-draft" readonly rows="5"></textarea></label>
+    <details><summary>完整本地工作区 JSON</summary><textarea id="sync-json" aria-label="本地工作区 JSON" readonly rows="5"></textarea></details>
+    <div class="actions"><button id="sync-retry" type="button" class="secondary">重试保存</button><button id="sync-latest" type="button" class="primary">加载最新工作区</button></div>
+  </dialog>
+  <script src="editor.js"></script>
+  <script src="app.js"></script>
+  <script src="settings.js"></script>
+</body></html>

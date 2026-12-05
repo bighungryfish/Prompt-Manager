@@ -1,0 +1,98 @@
+body { height: 100dvh; overflow: hidden; }
+body > .top { display: none; }
+
+.window-grips { position: fixed; inset: 0; z-index: 100; pointer-events: none; }
+.window-grips i { position: absolute; pointer-events: auto; }
+.window-grips [data-edge="w"] { inset: 0 auto 4px 0; width: 4px; cursor: ew-resize; }
+.window-grips [data-edge="e"] { inset: 0 0 4px auto; width: 4px; cursor: ew-resize; }
+.window-grips [data-edge="s"] { inset: auto 4px 0; height: 4px; cursor: ns-resize; }
+.window-grips [data-edge="sw"] { left: 0; bottom: 0; width: 4px; height: 4px; cursor: nesw-resize; }
+.window-grips [data-edge="se"] { right: 0; bottom: 0; width: 4px; height: 4px; cursor: nwse-resize; }
+
+.shell {
+  height: 100%;
+  min-height: 0;
+}
+.side, #workspace {
+  overflow: auto;
+  min-height: 0;
+  overscroll-behavior: contain;
+}
+.side .local {
+  margin-top: auto;
+  align-self: flex-start;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  padding: .8rem .4rem 0;
+  color: var(--muted);
+}
+.side .local::before {
+  content: "";
+  width: .45rem;
+  height: .45rem;
+  border-radius: 50%;
+  background: #4c846e;
+}
+
+.shell, .side, #workspace, .project-tree, dialog, .cm-scroller {
+  --scroll-thumb: #748698;
+  --scroll-track: #edf2f6;
+  scrollbar-width: thin;
+  scrollbar-color: var(--scroll-thumb) var(--scroll-track);
+}
+#workspace { scrollbar-gutter: stable; }
+
+/* Let the actual header, footer and comparison controls reserve their own space. */
+.maximized #workspace:has(.studio) {
+  display: flex; flex-direction: column; max-width: none; padding-bottom: 1rem;
+}
+.maximized #workspace > :not(.studio) { flex-shrink: 0; }
+.maximized .studio, .maximized .writing-pane {
+  display: flex; flex-direction: column; flex: 1; min-height: 16rem;
+}
+.maximized .writing-pane > :not(.compare-region) { flex-shrink: 0; }
+.maximized .compare-region { display: flex; flex-direction: column; flex: 1; min-height: 8rem; }
+.maximized .editor-labels { flex-shrink: 0; }
+.maximized .editor-surface { flex: 1; min-height: 8rem; grid-template-rows: minmax(0, 1fr); }
+.maximized .merge-host .cm-mergeView { height: 100%; max-height: none; }
+.maximized .cm-mergeViewEditors { min-height: 100%; }
+.maximized .cm-mergeViewEditor { display: flex; flex-direction: column; }
+.maximized .cm-mergeViewEditor > .cm-editor { flex: 1; }
+.maximized .cm-editor > .cm-scroller { flex: 1; }
+.maximized .cm-scroller > .cm-content { align-self: stretch; }
+@media (max-width: 45rem) {
+  .maximized #workspace:has(.studio) { height: 100dvh; }
+}
+/* Leave a wide hit area around the slim thumb. The desktop runtime is WebView2. */
+@supports selector(::-webkit-scrollbar) {
+  @media (forced-colors: none) and (prefers-contrast: no-preference) {
+    :is(.shell, .side, #workspace, .project-tree, dialog, .cm-scroller) {
+      scrollbar-width: auto;
+      scrollbar-color: auto;
+    }
+    ::-webkit-scrollbar { width: 14px; height: 14px; }
+    ::-webkit-scrollbar-button { display: none; }
+    ::-webkit-scrollbar-track, ::-webkit-scrollbar-corner { background: transparent; }
+    ::-webkit-scrollbar-thumb {
+      min-height: 32px;
+      border: 4px solid transparent;
+      border-radius: 12px;
+      background: var(--scroll-thumb, #748698) padding-box;
+    }
+    ::-webkit-scrollbar-thumb:hover { background-color: #526c82; }
+    ::-webkit-scrollbar-thumb:active { background-color: var(--navy); }
+  }
+}
+
+@media (max-width: 45rem) {
+  .shell { overflow: auto; }
+  .side, #workspace { overflow: visible; }
+  .side .local { margin-top: 0; }
+}
+@media (prefers-contrast: more), (forced-colors: active) {
+  .shell, .side, #workspace, .project-tree, dialog, .cm-scroller {
+    scrollbar-width: auto;
+    scrollbar-color: auto;
+  }
+}

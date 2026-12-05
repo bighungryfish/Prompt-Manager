@@ -1,0 +1,45 @@
+name: macOS desktop smoke
+
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - 'macos/**'
+      - 'dist/**'
+      - 'mcp/**'
+      - '.github/workflows/macos.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-15, macos-15-intel]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22.13.1'
+      - name: Build the MCP in a temporary directory
+        shell: bash
+        run: |
+          mkdir "$RUNNER_TEMP/mcp"
+          rsync -a --exclude=node_modules --exclude=build mcp/ "$RUNNER_TEMP/mcp/"
+          npm ci --prefix "$RUNNER_TEMP/mcp"
+          npm run build --prefix "$RUNNER_TEMP/mcp"
+          echo "MCP_PACKAGE_DIR=$RUNNER_TEMP/mcp" >> "$GITHUB_ENV"
+      - run: node --test macos/tests/bridge.test.cjs
+      - run: bash macos/build.sh
+      - run: bash macos/smoke.sh
+        env:
+          PROMPT_MANAGER_TEST_CLIPBOARD: '1'
+      - uses: actions/upload-artifact@v4
+        if: matrix.runner == 'macos-15'
+        with:
+          name: Prompt-Manager-macOS-universal
+          path: macos/build/Prompt-Manager-macOS-universal.zip

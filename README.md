@@ -1,1 +1,128 @@
-# Prompt-Manager
+# Prompt Manager
+
+Prompt Manager 是一个本地优先的提示词工作台。你可以按项目整理常用提示词，边读边评，保存值得复用的版本。接入 Codex 等支持 MCP 的 Agent 后，也可以直接用一句话查找、优化或评分，再回到桌面客户端核对结果。
+
+**当前客户端版本 0.1.0** · Windows x64 · macOS 14.4+（Apple Silicon / Intel）· MIT
+
+## 从一条客服提示词开始
+
+一条「判断工单类型和优先级」的指令，很容易在“急！请马上回复！”这样的输入上产生分歧。用 Prompt Manager 迭代它，可以保留每次改动的原因：
+
+1. 在「客户体验 → 工单处理」中打开或新建「客服工单分类」。写下第一稿，点击**保存版本**，备注填“确定分类字段”。
+2. 在草稿中补充“仅有催促语时，优先级填待确认”。点击**展开对照**选择刚保存的版本，打开差异高亮，只看这次改了哪里。
+3. 点击**提示词评估**，对照正文记录分数和理由。保存新版本后，正文、备注和对应评分可以一起回看。需要把正文发给模型时，点击编辑器工具栏的复制图标。
+
+![客服工单分类的评分窗口。左侧显示当前草稿，右侧显示五项评分与判定标准。](docs/images/prompt-review.png)
+
+评分窗口里的左右两侧可以独立滚动。图中的 66 分来自内置示例；实际工作中可以由你手动打分，也可以让 Agent 按同一套量表评估。
+
+## 选择使用方式
+
+| 入口 | 如何开始 | 数据保存在何处 |
+| --- | --- | --- |
+| 浏览器快速体验 | 下载或克隆仓库，用现代浏览器打开 `dist/index.html`，保留同目录资源 | 当前浏览器的本地存储 |
+| Windows 桌面端 | 从源码构建，或从 Releases 获取已发布的 `Prompt-Manager-Windows-x64.zip`。完整解压后运行 `Prompt Manager.exe` | 当前 Windows 用户的 SQLite 工作区 |
+| macOS 桌面端 | 在 Mac 上构建，或从 Releases 获取已发布的 `Prompt-Manager-macOS-universal.zip`，解压后将应用移入「应用程序」 | 当前 macOS 用户的 SQLite 工作区 |
+
+可以直接从本仓库体验网页或构建客户端。可下载的安装包以 [GitHub Releases](https://github.com/bighungryfish/Prompt-Manager/releases) 为准。Windows 桌面端依赖 Edge WebView2 Runtime 和 .NET Framework 4.6.2 或更高版本。Mac 构建包含本地签名，详见 [macOS 构建与验收说明](macos/README.md)。
+
+## 日常使用
+
+| 想完成的事 | 在哪里操作 |
+| --- | --- |
+| 整理不同业务的提示词 | 以「项目 → 模块 → 提示词」组织。项目和模块旁的 `···` 菜单用于新建或管理子项；侧栏可以按项目名搜索。 |
+| 编辑带 Markdown 的长提示词 | 勾选**Markdown 预览**，在同一区域直接编辑渲染后的内容。草稿自动保存，复制图标复制完整 Markdown 原文。 |
+| 看清两版差异 | **展开对照**后，两侧显示纯文本。可以拖动分隔线、打开差异高亮，或折叠相同行。 |
+| 记录提示词质量 | **提示词评估**从目标清晰度、指令完备度、结构可执行性、歧义控制、稳健性五项打分，每项 0–100 分，五项等权。评分对应当时的正文。 |
+| 找回误删内容 | 在侧栏**回收站**恢复项目、模块和提示词。支持批量恢复和彻底删除。 |
+| 更新客户端 | 打开**设置 → 检查更新**。发现新正式版后可下载对应平台的包；退出应用，解压替换即可。工作区保存在应用目录之外。 |
+
+## 让 Agent 管理同一个工作区
+
+桌面端和 MCP 服务读写同一份本机数据。首次接入前，先启动一次桌面客户端，创建或迁移工作区。之后即使关闭窗口，Agent 仍可查找和更新提示词。调用 MCP 需要 **Node.js 22.13 或更高版本**。
+
+在包含已构建的 `mcp/` 的发行目录中运行以下命令，获取带有本机绝对路径的 stdio 配置。若使用源码，先执行下方的 MCP 构建步骤。
+
+```sh
+node mcp/build/server.cjs --print-config
+```
+
+将输出的 `prompt-manager` 条目加入 Agent 的 MCP 配置。使用 Codex CLI 时，也可以在该目录直接注册：
+
+**Windows PowerShell**
+
+```powershell
+codex mcp add prompt-manager -- (Get-Command node).Source (Resolve-Path mcp/build/server.cjs).Path
+```
+
+**macOS**
+
+```sh
+codex mcp add prompt-manager -- "$(command -v node)" "$PWD/mcp/build/server.cjs"
+```
+
+连接后可以这样使用：
+
+> 在「客户体验」中找到「客服工单分类」，按五项标准评分。保留原有 JSON 字段，给我一份优化稿，先让我看。
+>
+> 将这份优化稿写回草稿，重新评分，把理由一起保存，再存一个名为「增加优先级规则」的版本。
+
+内置优化与评分技能改编自 Prompt Optimizer 的历史 MIT 模板，由 Agent 配置的模型执行。手动编辑和评分可以离线使用。通过 Agent 处理的正文会交给其配置的模型；服务本身无需额外的模型 API Key。并发更新时，服务会检查所评或所改的正文是否仍与读取时一致。[MCP 接入、工具与技能说明](mcp/README.md)
+
+## 数据、备份与迁移
+
+| 平台 | 默认数据库 |
+| --- | --- |
+| Windows | `%LOCALAPPDATA%\Prompt Manager\workspace.sqlite3` |
+| macOS | `~/Library/Application Support/Prompt Manager/workspace.sqlite3` |
+
+备份或迁移时，先退出桌面端并停止连接该库的 MCP 服务，再复制数据库。恢复前保留目标工作区的备份。可使用 `PROMPT_MANAGER_DB` 为桌面端与 MCP 指定同一个绝对路径。旧版 Windows 客户端首次升级时会迁移原 WebView2 工作区。浏览器体验版独立存储，清除浏览器站点数据会清除该工作区。
+
+## 从源码构建与验证
+
+```sh
+git clone https://github.com/bighungryfish/Prompt-Manager.git
+cd Prompt-Manager
+```
+
+**Windows x64**。安装 Node.js 22.13+ 后，在 PowerShell 运行：
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File desktop/build.ps1
+```
+
+脚本会准备 MCP 依赖并校验下载的 WebView2 SDK。输出为 `desktop/build/Prompt Manager/Prompt Manager.exe` 和同目录上一级的 Windows 发行包。
+
+**macOS**。安装 Xcode Command Line Tools 及 macOS 14.4+ SDK。在 Mac 上运行：
+
+```sh
+npm ci --prefix mcp
+npm run build --prefix mcp
+bash macos/build.sh
+```
+
+输出为 `macos/build/Prompt Manager.app` 和通用架构 ZIP。只需桌面应用时可直接运行 `bash macos/build.sh --app-only`。
+
+**开发与测试**。修改编辑器源码后重建前端资源。开发 MCP 时运行协议测试。Mac 原生窗口及剪贴板的验证步骤见 [macOS 说明](macos/README.md)。
+
+```sh
+npm ci --prefix editor
+npm run build --prefix editor
+npm ci --prefix mcp
+npm run build --prefix mcp
+npm test --prefix mcp
+```
+
+| 目录 | 内容 |
+| --- | --- |
+| `dist/`、`editor/` | 工作台界面、Markdown 编辑、版本对照以及编辑器构建入口 |
+| `desktop/`、`macos/` | Windows 和 macOS 原生宿主、工作区桥接与打包脚本 |
+| `mcp/` | stdio 服务、管理工具、优化与评分技能及协议测试 |
+
+维护者发布新版时，更新 `dist/index.html` 中的 `client-version`，两个平台的构建脚本会使用该版本号。创建形如 `v0.1.1` 的正式 GitHub Release，设为 Latest，并按上表文件名上传平台 ZIP，已安装客户端即可在设置里发现新版。
+
+## 参与贡献与许可
+
+遇到问题时，欢迎在 [Issues](https://github.com/bighungryfish/Prompt-Manager/issues) 提供客户端版本、操作系统、复现步骤及预期结果。提出新功能时，可以描述你在管理哪类提示词，以及当前在哪一步遇到了困难。提交改动请附验证步骤；界面改动欢迎附截图。
+
+项目原创代码与 Logo 使用 [MIT 许可证](LICENSE)。编辑器依赖见[第三方许可清单](editor/THIRD-PARTY-LICENSES.txt)。优化和评分技能各自附有[优化模板许可](mcp/skills/optimize/LICENSE)和[评分模板许可](mcp/skills/evaluate/LICENSE)。发行包附带相应的第三方声明。
