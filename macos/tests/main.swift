@@ -57,6 +57,22 @@ func runSmoke() throws {
     }
     try require(try evaluate("window.pmInitialRead") as? String == #"{"revision":0,"data":null}"#,
                 "Bridge unavailable before dist scripts")
+    try require(try evaluate("JSON.parse(promptManagerStore.read()).data.projects.length") as? Int == 0,
+                "Fresh workspace should be empty")
+    // Create the clipboard fixture through the same UI a new user sees.
+    _ = try evaluate("""
+        (() => {
+          for (const [action, name] of [['newProject','QA'],['newModule','Testing'],['newPrompt','Clipboard']]) {
+            document.querySelector('[data-do="'+action+'"]').click();
+            document.querySelector('#dialog input[name=name]').value = name;
+            document.querySelector('#dialog-form').requestSubmit();
+          }
+          const p = JSON.parse(promptManagerStore.read());
+          p.data.projects[0].prompts[0].body = 'Mac clipboard verification';
+          promptManagerStore.write(p.revision, JSON.stringify(p.data));
+        })()
+        """)
+    try waitFor("fixture in editor") { (try? evaluate("document.querySelector('.cm-content')?.textContent") as? String) == "Mac clipboard verification" }
     try require(try evaluate("document.querySelector('.cm-editor') !== null") as? Bool == true,
                 "Bundled editor failed to render")
     // Only enable on a disposable graphical runner. Paste the text back

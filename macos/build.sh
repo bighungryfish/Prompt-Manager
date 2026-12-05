@@ -53,7 +53,7 @@ cp "$here/bridge.js" "$resources/"
 cp "$here/PromptManager.icns" "$resources/"
 cp "$root/LICENSE" "$root/editor/THIRD-PARTY-LICENSES.txt" "$resources/"
 # Restrict subresources as well as navigations. Only the packaged HTML copy is transformed.
-csp="default-src 'none'; connect-src https://api.github.com; script-src file:; style-src file: 'unsafe-inline'; img-src file: data:; font-src file: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
+csp="default-src 'none'; connect-src https://api.github.com https://raw.githubusercontent.com; script-src file:; style-src file: 'unsafe-inline'; img-src file: data:; font-src file: data:; frame-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'"
 sed "s|<head>|<head><meta http-equiv=\"Content-Security-Policy\" content=\"$csp\">|" \
     "$root/dist/index.html" > "$resources/dist/index.html"
 grep -Fq "content=\"$csp\"" "$resources/dist/index.html"

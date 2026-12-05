@@ -20,6 +20,23 @@
     return match && match.slice(1, 4).map(BigInt);
   }
 
+  async function latestRelease(repo, signal) {
+    const options = {credentials: 'omit', cache: 'no-cache', signal};
+    const api = 'https://api.github.com/repos/' + repo + '/releases/latest';
+    let response;
+    try {
+      response = await fetch(api, options);
+    } catch (error) {
+      if (signal.aborted || repo !== official) throw error;
+    }
+    if (repo === official && (!response || [403, 429].includes(response.status) || response.status >= 500)) {
+      response = await fetch('https://raw.githubusercontent.com/' + repo + '/HEAD/updates/stable.json', options);
+    }
+    if (response.status === 404) throw Error('未找到公开发行版，请查看发布页。');
+    if (!response.ok) throw Error('暂时无法取得版本信息，请查看发布页。');
+    return response.json();
+  }
+
   if (official) {
     byId('update-source').hidden = true;
     const repo = repository(official);
@@ -63,13 +80,7 @@
     check.disabled = true;
     status.textContent = '正在检查 GitHub 上的最新正式版…';
     try {
-      const response = await fetch('https://api.github.com/repos/' + repo + '/releases/latest', {
-        credentials: 'omit', cache: 'no-store', signal: request.signal
-      });
-      if (response.status === 404) throw Error('未找到公开发行版。请确认仓库地址及 Release 发布状态。');
-      if ([403, 429].includes(response.status)) throw Error('GitHub 暂时限制了访问，请稍后再试。');
-      if (!response.ok) throw Error('GitHub 返回错误（' + response.status + '），请稍后再试。');
-      const release = await response.json();
+      const release = await latestRelease(repo, request.signal);
       if (pending !== request) return;
       const latest = versionParts(release.tag_name);
       const current = versionParts(installed);
@@ -94,8 +105,13 @@
       status.textContent = '发现新版本 ' + release.tag_name + '。' + nextStep;
       link.hidden = false;
     } catch (error) {
-      if (pending === request) status.textContent = request.signal.aborted ? '检查超时，请重试。'
-        : error instanceof TypeError ? '连接 GitHub 失败，请检查网络后重试。' : error.message;
+      if (pending === request) {
+        status.textContent = request.signal.aborted ? '检查超时，请查看发布页或重试。'
+          : error instanceof TypeError ? '连接失败，可直接打开发布页。' : error.message;
+        link.href = 'https://github.com/' + repo + '/releases/latest';
+        link.textContent = '查看发布页';
+        link.hidden = false;
+      }
     } finally {
       clearTimeout(timeout);
       if (pending === request) { pending = null; check.disabled = false; }

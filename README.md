@@ -9,7 +9,7 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 | 方式 | 适合谁 | 第一次使用 |
 | --- | --- | --- |
 | **桌面端 + MCP（推荐）** | 希望有可视化面板，能直接查看 Agent 的修改、对照版本和核对评分 | 安装并打开桌面端，再按下文接入随包的 MCP。Windows 可在安装向导里选择目录，Mac 默认安装到「应用程序」。[下载桌面端](https://github.com/bighungryfish/Prompt-Manager/releases/latest) |
-| **仅 MCP** | 主要通过 Codex 等 Agent 管理提示词 | 安装 Node.js 22.13+，解压 MCP 压缩包 并连接 Agent。首次启动服务会自动创建空工作区，可直接让 Agent 创建第一条提示词。[下载 MCP](https://github.com/bighungryfish/Prompt-Manager/releases/latest/download/Prompt-Manager-MCP.zip) |
+| **仅 MCP** | 主要通过 Codex 等 Agent 管理提示词 | 安装 Node.js 22.13+，解压 MCP 压缩包并连接 Agent。首次启动服务会自动创建空工作区，可直接让 Agent 创建第一条提示词。[下载 MCP](https://github.com/bighungryfish/Prompt-Manager/releases/latest/download/Prompt-Manager-MCP.zip) |
 
 两种方式使用同一份本机数据库。先通过 MCP 创建提示词，再在同一台电脑、同一系统账户下打开桌面端，项目、正文、已保存的版本和评分会直接出现在面板中。若设置过 `PROMPT_MANAGER_DB`，两端需指向同一个绝对路径。
 
@@ -17,13 +17,13 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 
 一条「判断工单类型和优先级」的指令，很容易在“急！请马上回复！”这样的输入上产生分歧。用 Prompt Manager 迭代它，可以保留每次改动的原因：
 
-1. 在「客户体验 → 工单处理」中打开或新建「客服工单分类」。写下第一稿，点击**保存版本**，备注填“确定分类字段”。
+1. 首次打开是空工作区。新建「客户体验」项目和「工单处理」模块，再添加「客服工单分类」。写下第一稿，点击**保存版本**，备注填“确定分类字段”。
 2. 在草稿中补充“仅有催促语时，优先级填待确认”。点击**展开对照**选择刚保存的版本，打开差异高亮，只看这次改了哪里。
 3. 点击**提示词评估**，对照正文记录分数和理由。保存新版本后，正文、备注和对应评分可以一起回看。需要把正文发给模型时，点击编辑器工具栏的复制图标。
 
 ![客服工单分类的评分窗口。左侧显示当前草稿，右侧显示五项评分与判定标准。](docs/images/prompt-review.png)
 
-评分窗口里的左右两侧可以独立滚动。图中的 66 分来自内置示例；实际工作中可以由你手动打分，也可以让 Agent 按同一套量表评估。
+评分窗口里的左右两侧可以独立滚动。图中的 66 分是演示用的评分；实际工作中可以由你手动打分，也可以让 Agent 按同一套量表评估。
 
 ## 平台与安装
 
@@ -34,6 +34,16 @@ Prompt Manager 是一个本地优先的提示词工作台。你可以按项目�
 | macOS 桌面端 | 下载 `Prompt-Manager-macOS-universal.pkg`，安装后在「应用程序」打开；也可用通用架构 ZIP | 当前 macOS 用户的 SQLite 工作区 |
 
 可以直接从本仓库体验网页或构建客户端。可下载的安装包以 [GitHub Releases](https://github.com/bighungryfish/Prompt-Manager/releases) 为准。Windows 桌面端依赖 Edge WebView2 Runtime 和 .NET Framework 4.6.2 或更高版本。Mac 构建包含本地签名，详见 [macOS 构建与验收说明](macos/README.md)。
+
+### Mac 首次安装时提示「Apple 无法验证」
+
+当前 0.1.0 的 Mac 安装包未经 Apple 公证。如果确认文件来自本项目的 [GitHub Release](https://github.com/bighungryfish/Prompt-Manager/releases/tag/v0.1.0)，并信任该文件，可按以下步骤继续：
+
+1. 双击下载的 PKG。看到截图所示类型的「未打开」警告时，点击 **完成**。
+2. 打开 ** → 系统设置 → 隐私与安全性**，下滑到「安全性」，找到显示该安装包名称的提示，点击 **仍要打开**。
+3. 根据系统提示确认身份，再点击 **打开**，跟随安装向导完成安装。如果首次启动 App 也出现相同提示，可对 Prompt Manager 本身重复以上操作。
+
+如果没有看到按钮，重新尝试打开文件后再回到该设置页。受管理的 Mac 可能需要联系管理员。[Apple 官方操作说明](https://support.apple.com/zh-cn/102445)
 
 ## 日常使用
 
@@ -136,6 +146,8 @@ npm test --prefix mcp
 | `dist/`、`editor/` | 工作台界面、Markdown 编辑、版本对照以及编辑器构建入口 |
 | `desktop/`、`macos/` | Windows 和 macOS 原生宿主、工作区桥接与打包脚本 |
 | `mcp/` | stdio 服务、管理工具、优化与评分技能及协议测试 |
+
+更新检查优先读取 GitHub 最新正式版；遇到匿名 API 限流时会读取仓库中的已发布版本清单 `updates/stable.json`。维护者应在新版 Release 及其下载文件公开后，将清单同步为对应标签和实际文件名。
 
 维护者发布新版时，同步更新 `dist/index.html` 中的 `client-version`、`mcp/package.json` 与锁文件中的项目版本，并运行 MCP 测试核对协议返回值。创建形如 `v0.1.1` 的正式 GitHub Release，设为 Latest，并上传 Windows、Mac 两套安装包与 ZIP，以及 `Prompt-Manager-MCP.zip`，已安装客户端即可在设置里发现新版。
 
