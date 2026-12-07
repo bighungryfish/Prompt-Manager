@@ -37,8 +37,28 @@ function documentAt(url, main = true) {
 
 test('only the trusted top document gets the bridge', () => {
   for (const [url, main] of [[page, false], [page + '?other', true], ['https://example.org/', true]]) {
-    assert.equal(documentAt(url, main).promptManagerStore, undefined);
+    const frame = documentAt(url, main);
+    assert.equal(frame.promptManagerStore, undefined);
+    assert.equal(frame.promptManagerUpdater, undefined);
   }
+});
+
+test('updater forwards only the selected tag and requires activation for each operation', () => {
+  const frame = documentAt(page);
+  const requests = [];
+  frame.CustomEvent = CustomEvent;
+  frame.dispatchEvent = event => { requests.push([event.type, event.detail]); return false; };
+  frame.navigator = { userActivation: { isActive: false } };
+  const updater = frame.promptManagerUpdater;
+  assert.deepEqual(Object.keys(updater).sort(), ['install', 'prepare']);
+  assert.throws(() => updater.prepare('v1.2.3'), /点击/);
+  frame.navigator.userActivation.isActive = true;
+  updater.prepare('v1.2.3', 'ignored URL', 'ignored digest');
+  frame.navigator.userActivation.isActive = false;
+  assert.throws(() => updater.install(), /点击/);
+  frame.navigator.userActivation.isActive = true;
+  updater.install('ignored argument');
+  assert.deepEqual(requests, [['pm-native-prepare', 'v1.2.3'], ['pm-native-install', null]]);
 });
 
 test('synchronous revision, JSON envelope, CAS and independent migration storage', () => {

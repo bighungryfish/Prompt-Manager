@@ -18,6 +18,24 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     let webView: WKWebView
     let page: URL
     private let workspace: Workspace
+    private lazy var updater = DesktopUpdater { [weak self] detail in
+        guard let self = self, self.isTrusted(self.webView.url) else { return }
+        self.webView.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('pm-update', {detail}));",
+            arguments: ["detail": detail], in: nil, in: .page, completionHandler: nil)
+    }
+
+    private final class UpdateMessages: NSObject, WKScriptMessageHandler {
+        weak var host: WebHost?
+        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
+            guard let host = host, message.webView === host.webView, message.frameInfo.isMainFrame,
+                  host.isTrusted(message.frameInfo.request.url), host.isTrusted(host.webView.url),
+                  let args = message.body as? [String] else { return }
+            Task { @MainActor in
+                if args == ["install"] { await host.updater.install() }
+                if args.count == 2, args[0] == "prepare" { await host.updater.prepare(args[1]) }
+            }
+        }
+    }
 
     init(resources: URL, workspace: Workspace, dataStore: WKWebsiteDataStore) throws {
         self.workspace = workspace
@@ -32,8 +50,14 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
         config.websiteDataStore = dataStore
         config.userContentController.addUserScript(WKUserScript(
             source: "(\(script))(\(argument))", injectionTime: .atDocumentStart, forMainFrameOnly: true))
+        let updates = UpdateMessages()
+        config.userContentController.add(updates, contentWorld: .defaultClient, name: "pmUpdater")
+        config.userContentController.addUserScript(WKUserScript(
+            source: "(\(script))(\(argument), window.webkit.messageHandlers.pmUpdater)",
+            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
+        updates.host = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
     }

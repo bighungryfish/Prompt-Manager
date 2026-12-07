@@ -1,6 +1,21 @@
-function installPromptManager(trustedPage) {
+function installPromptManager(trustedPage, updateChannel) {
   'use strict';
   if (window !== window.top || location.href !== trustedPage) return;
+
+  // Only WebKit's isolated content world receives the native message handler.
+  if (updateChannel) {
+    let clicked = false;
+    window.addEventListener('click', event => { clicked = event.isTrusted; }, true);
+    for (const operation of ['prepare', 'install']) {
+      window.addEventListener('pm-native-' + operation, event => {
+        if (!clicked || !navigator.userActivation.isActive) return;
+        clicked = false;
+        event.preventDefault();
+        updateChannel.postMessage(operation === 'install' ? ['install'] : ['prepare', event.detail]);
+      });
+    }
+    return;
+  }
 
   // Capture the built-in before the workbench defines its own prompt helper.
   const nativePrompt = window.prompt.bind(window);
@@ -20,4 +35,17 @@ function installPromptManager(trustedPage) {
     }
   });
   Object.defineProperty(window, 'promptManagerStore', { value: store });
+  function update(operation, detail = null) {
+    if (!navigator.userActivation.isActive ||
+        window.dispatchEvent(new CustomEvent('pm-native-' + operation, { detail, cancelable: true }))) {
+      throw new Error('请点击对应的更新按钮后重试。');
+    }
+  }
+  Object.defineProperty(window, 'promptManagerUpdater', { value: Object.freeze({
+    prepare(tag) {
+      if (typeof tag !== 'string') throw new TypeError('版本标签无效。');
+      update('prepare', tag);
+    },
+    install() { update('install'); }
+  }) });
 }

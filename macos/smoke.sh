@@ -12,6 +12,13 @@ if [[ ${1:-} != --app-only ]]; then
     test -n "$(find "$temp/release/mcp/skills" -type f -name SKILL.md -print -quit)"
     TEST_MCP_SERVER="$temp/release/mcp/build/server.cjs" PROMPT_MANAGER_DB="$temp/mcp.sqlite3" \
         node --test "$here/tests/mcp.test.cjs"
+    pkg="$here/build/Prompt-Manager-macOS-universal.pkg"
+    xcrun --sdk macosx swiftc -parse-as-library -swift-version 5 \
+        "$here/Sources/Workspace.swift" "$here/Sources/ReleasePackage.swift" \
+        "$here/Sources/DesktopUpdater.swift" "$here/Sources/PortableUpdate.swift" "$here/tests/updater/main.swift" \
+        -framework AppKit -lsqlite3 -o "$temp/update-smoke"
+    "$temp/update-smoke" "$temp" "$zip" "$(shasum -a 256 "$zip" | cut -d' ' -f1)" \
+        "$pkg" "$(shasum -a 256 "$pkg" | cut -d' ' -f1)"
 fi
 codesign --verify --strict "$app"
 xcrun lipo "$app/Contents/MacOS/PromptManager" -verify_arch arm64 x86_64
@@ -29,6 +36,7 @@ kill "$pid"
 wait "$pid" || true
 trap 'rm -rf "$temp"' EXIT
 xcrun --sdk macosx swiftc -swift-version 5 "$here/Sources/Workspace.swift" \
-    "$here/Sources/WebHost.swift" "$here/tests/main.swift" \
+    "$here/Sources/WebHost.swift" "$here/Sources/ReleasePackage.swift" \
+    "$here/Sources/DesktopUpdater.swift" "$here/Sources/PortableUpdate.swift" "$here/tests/main.swift" \
     -framework AppKit -framework WebKit -lsqlite3 -o "$temp/smoke"
 "$temp/smoke" "$app/Contents/Resources"
