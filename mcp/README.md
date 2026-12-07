@@ -1,6 +1,6 @@
 # Prompt Manager MCP
 
-版本 **0.1.0**。
+版本 **0.1.1**。
 
 安装 **Node.js 22.13 或更高版本**。默认推荐 **桌面端 + MCP**，可以在面板中查看 Agent 创建的正文、版本及评分。如果只用 Agent，下载并解压 [MCP 压缩包](https://github.com/bighungryfish/Prompt-Manager/releases/latest/download/Prompt-Manager-MCP.zip)，保留完整的 `mcp/` 目录。
 

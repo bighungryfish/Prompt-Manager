@@ -1,5 +1,5 @@
 {
-  "tag_name": "v0.1.0",
+  "tag_name": "v0.1.1",
   "assets": [
     { "name": "Prompt-Manager-Windows-x64-Setup.exe", "state": "uploaded" },
     { "name": "Prompt-Manager-Windows-x64.zip", "state": "uploaded" },

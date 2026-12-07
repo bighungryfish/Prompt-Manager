@@ -51,8 +51,12 @@ test('stdio client manages the shared workspace and loads both offline skills', 
     await ok('update_prompt',{id,expectedBody:draft.body,body});
     assert.ok((await call('update_prompt',{id,expectedBody:draft.body,body:'stale'})).isError);
     const scores={goal:90,instructions:80,execution:85,ambiguity:75,robustness:70};
+    const initial=await ok('save_version',{id,title:'先存档再评分',expectedBody:body});
     assert.ok((await call('score_prompt',{id,expectedBody:draft.body,scores,note:''})).isError);
     assert.equal((await ok('score_prompt',{id,expectedBody:body,scores,note:'缺少空输入约定。'})).average,80);
+    const matched=await ok('get_version',{id,versionId:initial.id});
+    assert.deepEqual(matched.review.scores,scores);
+    assert.equal(matched.reviewOrigin,'matching-body');
     const v=await ok('save_version',{id,title:'已评分',note:'验收',expectedBody:body});
     const saved=db.prepare('SELECT revision,data FROM workspace WHERE id=1').get();
     const peer=new Client({name:'second-agent',version:'1'});

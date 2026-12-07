@@ -91,6 +91,12 @@ export function registerManagement(register) {
   register('score_prompt','记录当前正文的五项评分（各 0–100，等权），及评分理由。',{id,expectedBody:text,scores,note:text},true,(db,a)=>{
     const {item}=find(db,'prompt',a.id);current(item,a.expectedBody);
     item.review={body:item.body,scale:100,scores:a.scores,note:a.note};
+    for(const version of item.versions){
+      if(!version.review && (version.body??version.run?.body)===item.body){
+        version.review=structuredClone(item.review);
+        version.reviewOrigin='matching-body';
+      }
+    }
     return {id:item.id,average:Number((Object.values(a.scores).reduce((x,y)=>x+y,0)/5).toFixed(2))};
   });
   register('save_version','保存草稿与对应评分快照，保留原有版本。',{id,title:name,note:text.default(''),expectedBody:text.optional()},true,(db,a)=>{

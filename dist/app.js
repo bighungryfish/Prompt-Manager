@@ -108,6 +108,7 @@ for(const proj of [...db.projects,...db.deletedProjects]){
     // Freeze names on older snapshots before a draft or its project tree is renamed.
     for(const v of p.versions){v.id??=uid();v.title??=p.name;}
     p.lastVersionNumber=Math.max(p.lastVersionNumber||0,...p.versions.map(v=>v.number));
+    attachMatchingReview(p);
   }
 }
 let tab='desk', timer, onSubmit;
@@ -205,6 +206,16 @@ function gradeText(review){
   const g=grade(review);
   return g.total===null?(g.count?`已评 ${g.count} / 5 项`:'未评分'):`${g.total} / 100`;
 }
+function attachMatchingReview(p){
+  const review=reviewFor(p);
+  if(!review || grade(review).count!==rubric.length)return;
+  for(const version of p.versions){
+    if(!version.review && versionBody(version)===p.body){
+      version.review=structuredClone(review);
+      version.reviewOrigin='matching-body';
+    }
+  }
+}
 function panel(p){
   const r=reviewFor(p),g=grade(r);
   const rows=rubric.map(([key,title,basis,low,mid,high])=>{
@@ -254,9 +265,12 @@ function desk(p){
     <details class="source-info" id="source-info"><summary>对照版本信息</summary><div id="source-path"></div><p id="source-note"></p></details>
   </section></div>`;
 }
-function openReview(p) {
-  $('review-name').textContent = p.name;
-  $('review-body').textContent = p.body || '当前草稿为空';
+let historicalReview=null;
+function openReview(p,version=null) {
+  historicalReview=version;
+  $('review-name').textContent = version ? (version.title||prompt().name)+' · '+stamp(version.time) : p.name;
+  $('reading-label').textContent = version ? '历史版本正文' : '当前草稿';
+  $('review-body').textContent = p.body || '正文为空';
   $('evaluation').innerHTML = panel(p);
   $('rubric-source').href = rubricSource;
   $('review-dialog').showModal();
@@ -269,6 +283,8 @@ $('review-done').onclick = () => {
   $('review-dialog').close();
 };
 $('review-dialog').addEventListener('close', () => {
+  if(historicalReview){historicalReview=null;render();}
+  else if(prompt()){attachMatchingReview(prompt());save();}
   $('evaluation').replaceChildren();
   $('review-body').textContent = '';
 });
@@ -517,17 +533,50 @@ function gitLineRows(before, after) {
 }
 
 function versionBody(v){return v.body??v.run?.body??'';}
+let archivePromptId,archiveQuery='';
 function records(p){
+  if(archivePromptId!==p.id){archivePromptId=p.id;archiveQuery='';}
+  if(!p.versions.length)return '<section class="panel"><div class="empty">保存第一个版本后，可在这里回看正文、评分和修改说明。</div></section>';
   const rows=p.versions.map(v=>{
     const title=v.title||p.name,attrs=`data-version="${escape(v.id)}"`;
-    return `<div class="record version-row"><div class="version-heading"><strong>${escape(title)}</strong>${nodeActions('version','version-'+v.id,title+'（'+stamp(v.time)+'）',attrs)}</div><div class="saved-note">${escape(noteText(v))}</div><div class="muted">保存于 ${escape(stamp(v.time))} · ${gradeText(v.review)}</div><div class="version-tools">${button('查看版本','viewVersion','secondary',attrs)}${button('用于新草稿','reuseVersion','quiet',attrs)}</div></div>`;
+    const savedAt=stamp(v.time),compactTime=savedAt.replace(/年|月/g,'-').replace('日','');
+    const complete=grade(v.review).count===rubric.length;
+    const legacy=!v.review && v.run?.score!=null;
+    const score=legacy?escape(v.run.score)+' / 5':gradeText(v.review);
+    return `<tr class="version-row"><th scope="row">${button(escape(title),'viewVersion','archive-name',attrs+' title="'+escape(title)+' · 查看版本"')}</th>
+      <td class="archive-note" title="${escape(noteText(v))}">${escape(v.note||'—')}</td>
+      <td class="archive-time" title="${escape(savedAt)}">${escape(compactTime)}</td>
+      <td><button type="button" class="archive-score" data-do="${complete?'viewVersion':'rateVersion'}" ${attrs} title="${versionGrade(v)} · ${complete?'查看明细':'为此版本评分'}">${score}</button></td>
+      <td>${nodeActions('version','version-'+v.id,title+'（'+savedAt+'）',attrs)}</td></tr>`;
   }).join('');
-  return `<section class="panel"><div class="panelhead"><h2>版本存档</h2><small>${p.versions.length} 个版本</small></div>${rows||'<div class="empty">保存第一个版本后，可在这里回看正文、评分和修改说明。</div>'}</section>`;
+  return `<section class="panel archive"><div class="panelhead"><h2>版本存档 <small id="archive-count" role="status"></small></h2>
+    <input id="archive-search" type="search" aria-label="搜索版本名称或备注" placeholder="搜索名称或备注" value="${escape(archiveQuery)}"></div>
+    <div class="archive-scroll" role="region" aria-label="存档版本列表" tabindex="0"><table aria-label="版本存档"><colgroup>
+    <col><col class="note-col"><col class="time-col"><col class="score-col"><col class="actions-col"></colgroup>
+    <thead><tr>${['版本名称','备注','保存时间','评分','操作'].map(label=>'<th scope="col">'+label+'</th>').join('')}</tr></thead><tbody>${rows}</tbody></table></div>
+    <div id="archive-no-match" class="empty" hidden>没有匹配的版本。</div></section>`;
+}
+function filterArchive(){
+  archiveQuery=$('archive-search').value;
+  const keyword=archiveQuery.trim().toLocaleLowerCase();
+  const rows=document.querySelectorAll('.version-row');
+  let count=0;
+  for(const row of rows){
+    row.hidden=![row.cells[0],row.cells[1]].some(cell=>cell.textContent.toLocaleLowerCase().includes(keyword));
+    if(!row.hidden)count++;
+  }
+  $('archive-count').textContent=keyword?`${count} / ${rows.length}`:String(count);
+  $('archive-no-match').hidden=count!==0;
+}
+function versionGrade(v){
+  if(!v.review && v.run?.score!=null)return '原回答评分 · '+escape(v.run.score)+' / 5';
+  return (v.reviewOrigin==='matching-body'?'同正文补评 · ':'版本评分 · ')+gradeText(v.review);
 }
 function versionDetail(v){
   const r=v.review;
-  return `<p class="muted">${escape(stamp(v.time))} · ${gradeText(r)}</p><p class="saved-note">${escape(noteText(v))}</p><div class="snapshot"><b>提示词正文</b><pre class="version-copy">${escape(versionBody(v))}</pre></div>`+
-    (r?`<div class="snapshot"><b>${r.example?'示例评分':'分项评分'}</b>${rubric.map(([key,title])=>`<div class="grade-line">${title}<span>${percentage(r,key)??'—'} / 100</span></div>`).join('')}</div><p>修改建议 · ${escape(r.note||'未填写')}</p>`:v.run?`<p class="muted">旧版存档，尚无五维评分。${v.run.score?'原回答评分为 '+escape(v.run.score)+' / 5。':''}</p>`:'');
+  return `<p class="muted">${escape(stamp(v.time))}</p><p class="saved-note">${escape(noteText(v))}</p><div class="version-grade">${versionGrade(v)}</div>`+
+    (r?`<div class="snapshot"><b>分项评分</b>${rubric.map(([key,title])=>`<div class="grade-line">${title}<span>${percentage(r,key)??'—'} / 100</span></div>`).join('')}</div><p>修改建议 · ${escape(r.note||'未填写')}</p>`:'<p class="muted">此版本尚无五维评分，可点击存档列表中的评分单元格补评。</p>')+
+    `<div class="snapshot"><b>提示词正文</b><pre class="version-copy">${escape(versionBody(v))}</pre></div>`;
 }
 function branch(id,label,children,type,attrs=''){
   const open=db.branches[id]??true;
@@ -536,7 +585,7 @@ function branch(id,label,children,type,attrs=''){
 }
 const nativeMenuKeys='focusGroup' in HTMLElement.prototype;
 const menuCommands={
-  version:[['deleteVersion','删除此版本','trash']],
+  version:[['reuseVersion','用于新草稿','doc'],['deleteVersion','删除此版本','trash']],
   project:[['newModule','新建模块','folder'],['renameProject','重命名','edit'],['deleteProject','删除项目','trash']],
   module:[['newPrompt','新建提示词','doc'],['renameModule','重命名','edit'],['deleteModule','删除模块','trash']],
   prompt:[['renamePrompt','重命名','edit'],['movePrompt','移动到其他模块','move'],['deletePrompt','删除提示词','trash']]
@@ -609,6 +658,8 @@ function selectProject(proj){
   tab='desk';
 }
 function render(){
+  const oldList=document.querySelector('.archive-scroll');
+  const scrollTop=archivePromptId===db.promptId?oldList?.scrollTop:0;
   activeEditor?.destroy();activeEditor=null;
   renderProjects();
   const proj=project(),p=prompt();
@@ -627,6 +678,10 @@ function render(){
   $('workspace').innerHTML=crumb+`<div class="titlebar"><div><h1>${escape(p.name)}</h1></div><div class="actions">${tab==='desk'?button('提示词评估','review','secondary','aria-haspopup="dialog"'):''}${button('保存版本','version','primary')}</div></div>
     <nav class="tabs" aria-label="提示词视图">${tabs.map(([id,label,n])=>button(label+(n!==undefined?` <small>${n}</small>`:''),'tab',tab===id?'active':'',`data-tab="${id}"`)).join('')}</nav>${tab==='desk'?desk(p):records(p)}`;
   if(tab==='desk')mountDesk(p);
+  else if($('archive-search')){
+    $('archive-search').oninput=filterArchive;filterArchive();
+    document.querySelector('.archive-scroll').scrollTop=scrollTop||0;
+  }
 }
 
 function availableName(name,items,exceptId){
@@ -975,9 +1030,13 @@ document.addEventListener('click',e=>{
       tab='versions';notify('版本已保存');
     });return;
   }
-  if(['viewVersion','reuseVersion','deleteVersion'].includes(a)){
+  if(['viewVersion','rateVersion','reuseVersion','deleteVersion'].includes(a)){
     const v=p.versions.find(version=>version.id===b.dataset.version);
     if(!v)return;
+    if(a==='rateVersion'){
+      v.body??=versionBody(v);
+      openReview(v,v);return;
+    }
     const title=v.title||p.name;
     const savedAt=escape(stamp(v.time));
     if(a==='deleteVersion'){
@@ -1001,7 +1060,7 @@ function updateGrade(p){
 }
 
 document.addEventListener('input',e=>{
-  const p=prompt();if(!p)return;
+  const p=historicalReview||prompt();if(!p)return;
   if(e.target.dataset.dimension){
     const input=e.target,field=input.dataset.dimension;
     input.setAttribute('aria-invalid',String(!input.validity.valid));
