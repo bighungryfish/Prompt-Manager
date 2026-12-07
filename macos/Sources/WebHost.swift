@@ -18,27 +18,23 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
     let webView: WKWebView
     let page: URL
     private let workspace: Workspace
+    // Only the injected closure knows these prompt names. A raw page prompt
+    // with a public method name cannot skip the wrapper's click check.
+    private let updatePrompt: String
     private lazy var updater = DesktopUpdater { [weak self] detail in
         guard let self = self, self.isTrusted(self.webView.url) else { return }
         self.webView.callAsyncJavaScript("window.dispatchEvent(new CustomEvent('pm-update', {detail}));",
-            arguments: ["detail": detail], in: nil, in: .page, completionHandler: nil)
-    }
-
-    private final class UpdateMessages: NSObject, WKScriptMessageHandler {
-        weak var host: WebHost?
-        func userContentController(_ controller: WKUserContentController, didReceive message: WKScriptMessage) {
-            guard let host = host, message.webView === host.webView, message.frameInfo.isMainFrame,
-                  host.isTrusted(message.frameInfo.request.url), host.isTrusted(host.webView.url),
-                  let args = message.body as? [String] else { return }
-            Task { @MainActor in
-                if args == ["install"] { await host.updater.install() }
-                if args.count == 2, args[0] == "prepare" { await host.updater.prepare(args[1]) }
+            arguments: ["detail": detail], in: nil, in: .page) { result in
+                if case .failure(let error) = result {
+                    NSLog("Prompt Manager pm-update delivery: %@", error.localizedDescription)
+                }
             }
-        }
     }
 
     init(resources: URL, workspace: Workspace, dataStore: WKWebsiteDataStore) throws {
         self.workspace = workspace
+        let updatePrompt = "pm.update." + UUID().uuidString
+        self.updatePrompt = updatePrompt
         let page = resources.appendingPathComponent("dist/index.html").standardizedFileURL.resolvingSymlinksInPath()
         self.page = page
         guard FileManager.default.isReadableFile(atPath: page.path) else {
@@ -49,15 +45,9 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
         let config = WKWebViewConfiguration()
         config.websiteDataStore = dataStore
         config.userContentController.addUserScript(WKUserScript(
-            source: "(\(script))(\(argument))", injectionTime: .atDocumentStart, forMainFrameOnly: true))
-        let updates = UpdateMessages()
-        config.userContentController.add(updates, contentWorld: .defaultClient, name: "pmUpdater")
-        config.userContentController.addUserScript(WKUserScript(
-            source: "(\(script))(\(argument), window.webkit.messageHandlers.pmUpdater)",
-            injectionTime: .atDocumentStart, forMainFrameOnly: true, in: .defaultClient))
+            source: "(\(script))(\(argument), '\(updatePrompt)')", injectionTime: .atDocumentStart, forMainFrameOnly: true))
         webView = WKWebView(frame: .zero, configuration: config)
         super.init()
-        updates.host = self
         webView.navigationDelegate = self
         webView.uiDelegate = self
     }
@@ -104,6 +94,14 @@ final class WebHost: NSObject, WKUIDelegate, WKNavigationDelegate {
             case "pm.write":
                 let args = try JSONDecoder().decode(WriteRequest.self, from: Data((defaultText ?? "").utf8))
                 completionHandler(String(try workspace.write(expected: args.revision, json: args.json)))
+            case updatePrompt + ".prepare":
+                guard isTrusted(webView.url), let tag = defaultText else { completionHandler(nil); return }
+                completionHandler("accepted")
+                Task { await updater.prepare(tag) }
+            case updatePrompt + ".install":
+                guard isTrusted(webView.url), defaultText == "" else { completionHandler(nil); return }
+                completionHandler("accepted")
+                Task { await updater.install() }
             default: completionHandler(nil)
             }
         } catch {

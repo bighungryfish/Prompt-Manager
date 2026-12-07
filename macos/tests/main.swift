@@ -58,9 +58,8 @@ func runSmoke() throws {
     try require(try evaluate("window.pmInitialRead") as? String == #"{"revision":0,"data":null}"#,
                 "Bridge unavailable before dist scripts")
     try require(try evaluate("""
-        typeof promptManagerUpdater.prepare === 'function' && typeof promptManagerUpdater.install === 'function' &&
-        !window.webkit?.messageHandlers?.pmUpdater
-        """) as? Bool == true, "Updater contract or isolated native handler missing")
+        typeof promptManagerUpdater.prepare === 'function' && typeof promptManagerUpdater.install === 'function'
+        """) as? Bool == true, "Updater missing from bundled document")
     try require(try evaluate("JSON.parse(promptManagerStore.read()).data.projects.length") as? Int == 0,
                 "Fresh workspace should be empty")
     // Create the clipboard fixture through the same UI a new user sees.
@@ -93,7 +92,10 @@ func runSmoke() throws {
                   const button = document.querySelector('\(selector)');
                   button.scrollIntoView({block: 'center'});
                   const r = button.getBoundingClientRect();
-                  return [r.x + r.width / 2, r.y + r.height / 2];
+                  const x = r.x + r.width / 2, y = r.y + r.height / 2;
+                  const hit = document.elementFromPoint(x, y);
+                  if (!button.contains(hit)) throw Error('Button obscured by ' + hit?.outerHTML.slice(0, 150));
+                  return [x, y];
                 })()
                 """) as? [NSNumber], point.count == 2 else { throw WorkspaceError("Button unavailable") }
             let y = CGFloat(point[1].doubleValue)
@@ -107,20 +109,43 @@ func runSmoke() throws {
                 NSApp.sendEvent(event)
             }
         }
+        // Only the Settings release listing is a fixture. Its BigInt version
+        // exceeds the native version range, so prepare fails before any I/O.
         _ = try evaluate("""
-            const updateProbe = document.createElement('button');
-            updateProbe.id = 'pm-smoke-update';
-            updateProbe.style.cssText = 'position:fixed;top:8px;left:8px;z-index:2147483647';
-            updateProbe.textContent = 'Test update';
-            updateProbe.onclick = () => promptManagerUpdater.prepare('invalid');
-            window.addEventListener('pm-update', event => { window.pmSmokeUpdate = event.detail; }, { once: true });
-            document.body.append(updateProbe);
+            window.fetch = async () => new Response(JSON.stringify({
+              tag_name: 'v999999999999999999999.0.0',
+              assets: [{name: 'Prompt-Manager-macOS-universal.zip', state: 'uploaded'}]
+            }));
+            window.pmSmokeTrustedClick = false;
+            document.querySelector('#apply-update').addEventListener('click', e => {
+              window.pmSmokeTrustedClick = e.isTrusted;
+            }, {capture: true, once: true});
+            window.addEventListener('pm-update', e => { window.pmSmokeUpdate = e.detail; }, {once: true});
+            document.querySelector('#open-settings').click();
+            document.querySelector('#check-update').click();
             """)
-        try click("#pm-smoke-update")
-        try waitFor("trusted click and native update error event") {
-            (try? evaluate("window.pmSmokeUpdate?.state === 'error' && pmSmokeUpdate.message.includes('版本标签')") as? Bool) == true
+        try waitFor("Settings to offer the fixture release") {
+            (try? evaluate("!document.querySelector('#apply-update').hidden") as? Bool) == true
         }
-        _ = try evaluate("updateProbe.remove()")
+        try click("#apply-update")
+        try waitFor("AppKit mouse click on the Settings update button") {
+            (try? evaluate("window.pmSmokeTrustedClick") as? Bool) == true
+        }
+        do {
+            try waitFor("native update response in Settings") {
+                (try? evaluate("!document.querySelector('#apply-update').disabled") as? Bool) == true
+            }
+        } catch {
+            let status = try evaluate("document.querySelector('#update-status').textContent") as? String
+            throw WorkspaceError("Native update reply timed out after trusted click; Settings displayed \(status ?? "nil")")
+        }
+        let status = try evaluate("document.querySelector('#update-status').textContent") as? String
+        try require(try evaluate("""
+            window.pmSmokeUpdate?.state === 'error' && pmSmokeUpdate.message.includes('版本号无效') &&
+            document.querySelector('#update-status').textContent === pmSmokeUpdate.message
+            """) as? Bool == true, "Expected native version rejection in Settings, received \(status ?? "nil")")
+        _ = try evaluate("document.querySelector('#settings-dialog').close()")
+        print("Trusted Settings click reached native prepare and displayed its pm-update response.")
         NSPasteboard.general.clearContents()
         try click("#copy-prompt")
         try waitFor("copy button to system pasteboard") { NSPasteboard.general.string(forType: .string) == expected }

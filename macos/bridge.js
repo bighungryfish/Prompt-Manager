@@ -1,21 +1,6 @@
-function installPromptManager(trustedPage, updateChannel) {
+function installPromptManager(trustedPage, updatePrompt) {
   'use strict';
   if (window !== window.top || location.href !== trustedPage) return;
-
-  // Only WebKit's isolated content world receives the native message handler.
-  if (updateChannel) {
-    let click;
-    window.addEventListener('click', event => { click = event.isTrusted ? event : null; }, true);
-    for (const operation of ['prepare', 'install']) {
-      window.addEventListener('pm-native-' + operation, event => {
-        if (!click?.eventPhase || !navigator.userActivation.isActive) return;
-        click = null;
-        event.preventDefault();
-        updateChannel.postMessage(operation === 'install' ? ['install'] : ['prepare', event.detail]);
-      });
-    }
-    return;
-  }
 
   // Capture the built-in before the workbench defines its own prompt helper.
   const nativePrompt = window.prompt.bind(window);
@@ -35,10 +20,16 @@ function installPromptManager(trustedPage, updateChannel) {
     }
   });
   Object.defineProperty(window, 'promptManagerStore', { value: store });
-  function update(operation, detail = null) {
-    if (!navigator.userActivation.isActive ||
-        window.dispatchEvent(new CustomEvent('pm-native-' + operation, { detail, cancelable: true }))) {
-      throw new Error('请点击对应的更新按钮后重试。');
+  if (!updatePrompt) return;
+  // Capture the real click in the same document as the Settings handler.
+  // eventPhase returns to NONE after dispatch, even if the page retains the event.
+  let click;
+  window.addEventListener('click', event => { click = event.isTrusted ? event : null; }, true);
+  function update(operation, text = '') {
+    if (!click?.eventPhase) throw new Error('请点击对应的更新按钮后重试。');
+    click = null;
+    if (nativePrompt(updatePrompt + '.' + operation, text) !== 'accepted') {
+      throw new Error('应用未确认更新请求，请重试。');
     }
   }
   Object.defineProperty(window, 'promptManagerUpdater', { value: Object.freeze({

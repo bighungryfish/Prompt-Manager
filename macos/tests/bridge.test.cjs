@@ -8,7 +8,7 @@ const install = fs.readFileSync(path.join(__dirname, '../bridge.js'), 'utf8');
 const page = 'file:///Applications/Prompt%20Manager.app/dist/index.html';
 const key = 'promptbench.workspace.1';
 
-function documentAt(url, main = true) {
+function documentAt(url, main = true, updateReply = () => null) {
   const values = new Map();
   class Storage {
     getItem(k) { return values.get(k) ?? null; }
@@ -17,8 +17,12 @@ function documentAt(url, main = true) {
   const state = { revision: 0, data: null };
   const context = vm.createContext({ Storage, location: { href: url }, localStorage: new Storage() });
   context.window = context;
+  context.addEventListener = (type, listener) => {
+    if (type === 'click') context.onCapturedClick = listener;
+  };
   vm.runInContext(main ? 'window.top = window' : 'window.top = {}', context);
   context.prompt = (method, payload) => {
+    if (method.startsWith('pm.update.fixture.')) return updateReply(method, payload);
     switch (method) {
       case 'pm.read': return JSON.stringify(state);
       case 'pm.revision': return String(state.revision);
@@ -31,7 +35,7 @@ function documentAt(url, main = true) {
       default: throw Error(method);
     }
   };
-  vm.runInContext('(' + install + ')(' + JSON.stringify(page) + ')', context);
+  vm.runInContext('(' + install + ')(' + JSON.stringify(page) + ', "pm.update.fixture")', context);
   return context;
 }
 
@@ -43,51 +47,29 @@ test('only the trusted top document gets the bridge', () => {
   }
 });
 
-test('updater forwards only the selected tag and requires activation for each operation', () => {
-  const frame = documentAt(page);
+test('each trusted click sends one acknowledged native prompt with only the selected tag or no arguments', () => {
   const requests = [];
-  frame.CustomEvent = CustomEvent;
-  frame.dispatchEvent = event => { requests.push([event.type, event.detail]); return false; };
-  frame.navigator = { userActivation: { isActive: false } };
+  const frame = documentAt(page, true, (method, payload) => { requests.push([method, payload]); return 'accepted'; });
+  frame.prompt = () => { throw Error('page prompt used'); };
   const updater = frame.promptManagerUpdater;
   assert.deepEqual(Object.keys(updater).sort(), ['install', 'prepare']);
   assert.throws(() => updater.prepare('v1.2.3'), /点击/);
-  frame.navigator.userActivation.isActive = true;
-  updater.prepare('v1.2.3', 'ignored URL', 'ignored digest');
-  frame.navigator.userActivation.isActive = false;
+  frame.onCapturedClick({ isTrusted: false, eventPhase: 2 });
   assert.throws(() => updater.install(), /点击/);
-  frame.navigator.userActivation.isActive = true;
+  frame.onCapturedClick({ isTrusted: true, eventPhase: 0 });
+  assert.throws(() => updater.install(), /点击/);
+  frame.onCapturedClick({ isTrusted: true, eventPhase: 2 });
+  updater.prepare('v1.2.3', 'ignored URL', 'ignored digest');
+  assert.throws(() => updater.install(), /点击/);
+  frame.onCapturedClick({ isTrusted: true, eventPhase: 2 });
   updater.install('ignored argument');
-  assert.deepEqual(requests, [['pm-native-prepare', 'v1.2.3'], ['pm-native-install', null]]);
+  assert.deepEqual(requests, [['pm.update.fixture.prepare', 'v1.2.3'], ['pm.update.fixture.install', '']]);
 });
 
-test('isolated WebKit channel admits one operation during a trusted click', () => {
-  const listeners = new Map();
-  const requests = [];
-  const frame = vm.createContext({
-    location: { href: page }, navigator: { userActivation: { isActive: true } },
-    addEventListener: (type, listener) => listeners.set(type, listener),
-    channel: { postMessage: args => requests.push(Array.from(args)) }
-  });
-  vm.runInContext('window = top = globalThis', frame);
-  vm.runInContext('(' + install + ')(' + JSON.stringify(page) + ', channel)', frame);
-  const event = { detail: 'v1.2.3', preventDefault() {} };
-  const prepare = () => listeners.get('pm-native-prepare')(event);
-  const apply = () => listeners.get('pm-native-install')(event);
-  prepare();
-  listeners.get('click')({ isTrusted: false, eventPhase: 2 });
-  apply();
-  const click = { isTrusted: true, eventPhase: 2 };
-  listeners.get('click')(click);
-  click.eventPhase = 0;
-  prepare();
-  assert.deepEqual(requests, []);
-  listeners.get('click')({ isTrusted: true, eventPhase: 2 });
-  prepare();
-  apply();
-  listeners.get('click')({ isTrusted: true, eventPhase: 2 });
-  apply();
-  assert.deepEqual(requests, [['prepare', 'v1.2.3'], ['install']]);
+test('missing acknowledgement is reported synchronously', () => {
+  const frame = documentAt(page);
+  frame.onCapturedClick({ isTrusted: true, eventPhase: 2 });
+  assert.throws(() => frame.promptManagerUpdater.install(), /未确认/);
 });
 
 test('synchronous revision, JSON envelope, CAS and independent migration storage', () => {
