@@ -1,10 +1,35 @@
 {
   "tag_name": "v0.1.1",
   "assets": [
-    { "name": "Prompt-Manager-Windows-x64-Setup.exe", "state": "uploaded" },
-    { "name": "Prompt-Manager-Windows-x64.zip", "state": "uploaded" },
-    { "name": "Prompt-Manager-macOS-universal.pkg", "state": "uploaded" },
-    { "name": "Prompt-Manager-macOS-universal.zip", "state": "uploaded" },
-    { "name": "Prompt-Manager-MCP.zip", "state": "uploaded" }
+    {
+      "name": "Prompt-Manager-Windows-x64-Setup.exe",
+      "state": "uploaded",
+      "size": 664967,
+      "digest": "sha256:42d729566ea484d8cdd260360cffdbbb130a864e679617f4d2b8b9f4ed34bc5d"
+    },
+    {
+      "name": "Prompt-Manager-Windows-x64.zip",
+      "state": "uploaded",
+      "size": 759528,
+      "digest": "sha256:bca69e155c344cca393bb6bf11d00d74c7f79b44d5d99d912cb201871dfd719f"
+    },
+    {
+      "name": "Prompt-Manager-macOS-universal.pkg",
+      "state": "uploaded",
+      "size": 551981,
+      "digest": "sha256:f2633e599bd52dbafe432183f008fd997beaf513a41c07026afb6a9cc76dce6f"
+    },
+    {
+      "name": "Prompt-Manager-macOS-universal.zip",
+      "state": "uploaded",
+      "size": 556580,
+      "digest": "sha256:d9c9d1ed51f06bea0615ed5ac679b2fe2c2ced07dd1686a2d21a9727e042940f"
+    },
+    {
+      "name": "Prompt-Manager-MCP.zip",
+      "state": "uploaded",
+      "size": 247013,
+      "digest": "sha256:890dbf8609f3d7e1665d9ea16312ca67140c19575469db141413a0333afc803f"
+    }
   ]
 }

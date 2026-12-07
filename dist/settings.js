@@ -2,6 +2,8 @@
   const byId = id => document.getElementById(id);
   const dialog = byId('settings-dialog');
   const check = byId('check-update');
+  const apply = byId('apply-update');
+  const progress = byId('update-download');
   const source = byId('release-repo');
   const status = byId('update-status');
   const link = byId('release-link');
@@ -9,6 +11,59 @@
   const preference = 'prompt-manager.release-repository';
   const installed = byId('client-version').textContent.trim();
   let pending;
+  let offeredTag = '', updateState = '';
+
+  function showUpdate(state, message, percent) {
+    updateState = state;
+    check.hidden = true;
+    apply.hidden = false;
+    apply.disabled = state === 'downloading' || state === 'installing';
+    apply.textContent = {available:'下载更新', downloading:'下载中…', ready:'重启并更新', installing:'正在安装…', error:'重新下载'}[state];
+    progress.hidden = state !== 'downloading';
+    if (Number.isFinite(percent)) progress.value = Math.max(0, Math.min(100, percent));
+    else progress.removeAttribute('value');
+    status.textContent = message;
+    link.hidden = state !== 'error';
+    link.textContent = '手动下载';
+  }
+
+  window.addEventListener('pm-update', event => {
+    const data = event.detail;
+    if (!offeredTag || !data) return;
+    if (data.state === 'handoff') {
+      reset();
+      status.textContent = data.message || '系统安装器已打开，请按系统提示完成安装。';
+      return;
+    }
+    if (!['downloading','ready','installing','error'].includes(data.state)) return;
+    const messages = {
+      downloading:'正在下载并校验更新，可关闭设置继续工作。',
+      ready:'更新已下载并校验。现在可以安装，也可以稍后回来。',
+      installing:'正在安装更新…',
+      error:'更新失败，可以重试或手动下载。'
+    };
+    showUpdate(data.state, data.message || messages[data.state], data.progress);
+    if (data.state === 'ready' && data.actionLabel) apply.textContent = data.actionLabel;
+  });
+
+  apply.addEventListener('click', async () => {
+    if (!offeredTag || apply.disabled) return;
+    try {
+      if (updateState === 'ready') {
+        if (typeof pendingRecovery !== 'undefined' && pendingRecovery) {
+          status.textContent = '有待同步的草稿，请先处理工作区冲突，再安装更新。';
+          return;
+        }
+        showUpdate('installing', '正在准备安装…');
+        await window.promptManagerUpdater.install();
+      } else {
+        showUpdate('downloading','正在下载并校验更新，可关闭设置继续工作。');
+        await window.promptManagerUpdater.prepare(offeredTag);
+      }
+    } catch {
+      showUpdate('error', '无法启动更新，可以重试或手动下载。');
+    }
+  });
 
   function repository(value) {
     const match = /^(?:https:\/\/github\.com\/)?([a-z0-9][a-z0-9-]*\/[a-z0-9._-]+)\/?$/i.exec(value.trim());
@@ -52,6 +107,9 @@
   function reset() {
     pending?.abort();
     pending = null;
+    offeredTag = updateState = '';
+    apply.hidden = progress.hidden = true;
+    check.hidden = false;
     check.disabled = false;
     link.hidden = true;
     link.removeAttribute('href');
@@ -99,6 +157,12 @@
       const base = 'https://github.com/' + repo + '/releases/';
       const tag = encodeURIComponent(release.tag_name);
       link.href = filename ? base + 'download/' + tag + '/' + filename : base + 'tag/' + tag;
+      if (filename && repo === 'bighungryfish/Prompt-Manager' && repo === official &&
+          /^v\d+\.\d+\.\d+$/.test(release.tag_name) && window.promptManagerUpdater) {
+        offeredTag = release.tag_name;
+        showUpdate('available', '发现新版本 ' + offeredTag + '。下载期间可以继续编辑。');
+        return;
+      }
       link.textContent = filename ? '下载新版' : '查看发布页';
       const nextStep = !filename ? '请前往发布页查看更新内容与下载选项。'
         : filename.endsWith('.zip') ? '下载后退出客户端，解压并替换原应用。' : '下载后退出客户端，打开安装包完成更新。';

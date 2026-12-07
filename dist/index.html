@@ -48,8 +48,9 @@
   <dialog id="settings-dialog" aria-labelledby="settings-title">
     <header class="settings-heading"><h1 id="settings-title">设置</h1><form method="dialog"><button aria-label="关闭设置" autofocus>关闭</button></form></header>
     <div class="settings-row"><span>当前版本</span><strong id="client-version">0.1.1</strong></div>
-    <div class="settings-row"><span>软件更新</span><button type="button" class="secondary" id="check-update">检查更新</button></div>
+    <div class="settings-row"><span>软件更新</span><button type="button" class="secondary" id="check-update">检查更新</button><button type="button" class="primary" id="apply-update" hidden>下载更新</button></div>
     <p id="update-status" role="status"></p>
+    <progress id="update-download" max="100" aria-label="更新下载进度" hidden></progress>
     <a id="release-link" target="_blank" rel="noopener noreferrer" hidden></a>
     <div id="official-source" class="settings-row" hidden><span>更新来源</span><a id="official-repo" target="_blank" rel="noopener noreferrer"></a></div>
     <details id="update-source"><summary>更新来源</summary><label class="field">GitHub 发布仓库<input id="release-repo" type="text" placeholder="用户名/仓库名" autocomplete="off" spellcheck="false"></label></details>

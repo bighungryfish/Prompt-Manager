@@ -10,6 +10,7 @@
 .settings-heading button { color:var(--muted); }
 .settings-row { min-height:3.5rem; border-top:1px solid var(--line); }
 #client-version { font-variant-numeric:tabular-nums; }
+#update-download { width:100%; margin-top:.5rem; accent-color:var(--ember); }
 #update-status:not(:empty), #update-source:not([hidden]), #release-link:not([hidden]) { display:block; margin-top:.65rem; }
 #update-status, #update-source summary { color:var(--muted); font-size:.87rem; }
 #update-source summary { cursor:pointer; }
