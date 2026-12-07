@@ -67,7 +67,7 @@ test('a failed download offers retry and an official manual link',async()=>{
   state({state:'error',message:'更新校验失败'});
   assert.equal(el('update-status').textContent,'更新校验失败');
   assert.equal(el('release-link').hidden,false);
-  assert.equal(el('release-link').href,'https://github.com/'+repo+'/releases/download/v0.1.1/'+name);
+  assert.equal(el('release-link').href,'https://github.com/'+repo+'/releases/tag/v0.1.1');
   await click('apply-update');
   assert.deepEqual(calls,['v0.1.1','v0.1.1']);
 });

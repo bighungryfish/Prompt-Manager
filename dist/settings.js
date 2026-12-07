@@ -24,7 +24,7 @@
     else progress.removeAttribute('value');
     status.textContent = message;
     link.hidden = state !== 'error';
-    link.textContent = '手动下载';
+    link.textContent = '前往发布页手动下载';
   }
 
   window.addEventListener('pm-update', event => {
@@ -160,6 +160,7 @@
       if (filename && repo === 'bighungryfish/Prompt-Manager' && repo === official &&
           /^v\d+\.\d+\.\d+$/.test(release.tag_name) && window.promptManagerUpdater) {
         offeredTag = release.tag_name;
+        link.href = base + 'tag/' + tag;
         showUpdate('available', '发现新版本 ' + offeredTag + '。下载期间可以继续编辑。');
         return;
       }

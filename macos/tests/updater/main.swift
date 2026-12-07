@@ -49,6 +49,9 @@ struct UpdateSmoke {
         let good = try metadata(tag, zip.asset, "sha256:" + zipDigest)
         let missing = try metadata(tag, zip.asset, nil)
         var calls: [URL] = []
+        let primary = try await zip.expectedDigest { url in calls.append(url); return good }
+        try check(primary == zipDigest && calls == [zip.api], "unexpected primary lookup")
+        calls.removeAll()
         let result = try await zip.expectedDigest { url in
             calls.append(url)
             return url == zip.api ? missing : good
@@ -77,6 +80,12 @@ struct UpdateSmoke {
         }
         let prepared = try stage(zip)
         defer { prepared.discard() }
+        let incomplete = temp.appendingPathComponent("incomplete")
+        try Data("partial bytes".utf8).write(to: incomplete)
+        let before = Set(try fm.contentsOfDirectory(atPath: temp.path))
+        let partial = try? PreparedPackage.stage(release: zip, download: incomplete, digest: zipDigest, in: temp)
+        let after = Set(try fm.contentsOfDirectory(atPath: temp.path))
+        try check(partial == nil && after == before.subtracting(["incomplete"]), "partial download survived staging")
         // Exercise real quarantine propagation, signature, both slices, and
         // this runner's Gatekeeper policy. Never launch a downloaded executable.
         do {
@@ -99,8 +108,8 @@ struct UpdateSmoke {
         var attemptedLaunch = false
         do {
             try await portable.activate(stage: rejected, release: zip) { url in
-                attemptedLaunch = true
                 try check(url == app && (try Data(contentsOf: server)) == newServer, "pair not visible at relaunch")
+                attemptedLaunch = true
                 throw UpdateError("fixture launch refusal")
             }
             throw UpdateError("Smoke: launch refusal ignored")

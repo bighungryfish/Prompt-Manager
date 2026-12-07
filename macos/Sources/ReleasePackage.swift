@@ -100,6 +100,17 @@ struct PreparedPackage {
 
     func discard() { try? FileManager.default.removeItem(at: file.deletingLastPathComponent()) }
 
+    static func ensureQuarantine(at file: URL, from origin: URL) throws {
+        var url = URL(fileURLWithPath: file.path)
+        if try url.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties?.isEmpty == false { return }
+        var values = URLResourceValues()
+        values.quarantineProperties = [kLSQuarantineTypeKey as String: kLSQuarantineTypeWebDownload as String,
+                                       kLSQuarantineDataURLKey as String: origin]
+        try url.setResourceValues(values)
+        guard try URL(fileURLWithPath: file.path).resourceValues(forKeys: [.quarantinePropertiesKey])
+            .quarantineProperties?.isEmpty == false else { throw UpdateError("无法设置系统隔离标记。") }
+    }
+
     func verify() throws {
         let attributes = try FileManager.default.attributesOfItem(atPath: file.path)
         guard attributes[.type] as? FileAttributeType == .typeRegular,
@@ -119,16 +130,11 @@ struct PreparedPackage {
         let directory = parent.appendingPathComponent("PromptManager-update-" + UUID().uuidString, isDirectory: true)
         try fm.createDirectory(at: directory, withIntermediateDirectories: false, attributes: [.posixPermissions: 0o700])
         do {
-            var partial = directory.appendingPathComponent("download.partial")
+            let partial = directory.appendingPathComponent("download.partial")
             try fm.moveItem(at: download, to: partial)
             // Preserve existing quarantine flags. Add quarantine explicitly if
             // URLSession's temporary download did not inherit it from the OS.
-            if try partial.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties?.isEmpty != false {
-                var values = URLResourceValues()
-                values.quarantineProperties = [kLSQuarantineTypeKey as String: kLSQuarantineTypeWebDownload as String,
-                                               kLSQuarantineDataURLKey as String: release.package]
-                try partial.setResourceValues(values)
-            }
+            try ensureQuarantine(at: partial, from: release.package)
             try Self(release: release, file: partial, digest: digest).verify()
             let final = directory.appendingPathComponent(release.asset)
             try fm.moveItem(at: partial, to: final)

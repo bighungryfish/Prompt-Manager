@@ -4,12 +4,12 @@ function installPromptManager(trustedPage, updateChannel) {
 
   // Only WebKit's isolated content world receives the native message handler.
   if (updateChannel) {
-    let clicked = false;
-    window.addEventListener('click', event => { clicked = event.isTrusted; }, true);
+    let click;
+    window.addEventListener('click', event => { click = event.isTrusted ? event : null; }, true);
     for (const operation of ['prepare', 'install']) {
       window.addEventListener('pm-native-' + operation, event => {
-        if (!clicked || !navigator.userActivation.isActive) return;
-        clicked = false;
+        if (!click?.eventPhase || !navigator.userActivation.isActive) return;
+        click = null;
         event.preventDefault();
         updateChannel.postMessage(operation === 'install' ? ['install'] : ['prepare', event.detail]);
       });

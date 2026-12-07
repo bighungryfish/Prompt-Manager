@@ -91,8 +91,7 @@ struct PortableInstallation {
                 }
             }
             for url in [next, executable, server] {
-                guard try url.resourceValues(forKeys: [.quarantinePropertiesKey]).quarantineProperties?.isEmpty == false
-                else { throw UpdateError("解压后的隔离标记缺失。") }
+                try PreparedPackage.ensureQuarantine(at: url, from: package.release.package)
             }
             try run("/usr/bin/lipo", [executable.path, "-verify_arch", "arm64", "x86_64"], failure: "通用架构检查失败")
             try run("/usr/bin/codesign", ["--verify", "--deep", "--strict", next.path], failure: "应用签名校验失败")

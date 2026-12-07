@@ -61,6 +61,35 @@ test('updater forwards only the selected tag and requires activation for each op
   assert.deepEqual(requests, [['pm-native-prepare', 'v1.2.3'], ['pm-native-install', null]]);
 });
 
+test('isolated WebKit channel admits one operation during a trusted click', () => {
+  const listeners = new Map();
+  const requests = [];
+  const frame = vm.createContext({
+    location: { href: page }, navigator: { userActivation: { isActive: true } },
+    addEventListener: (type, listener) => listeners.set(type, listener),
+    channel: { postMessage: args => requests.push(Array.from(args)) }
+  });
+  vm.runInContext('window = top = globalThis', frame);
+  vm.runInContext('(' + install + ')(' + JSON.stringify(page) + ', channel)', frame);
+  const event = { detail: 'v1.2.3', preventDefault() {} };
+  const prepare = () => listeners.get('pm-native-prepare')(event);
+  const apply = () => listeners.get('pm-native-install')(event);
+  prepare();
+  listeners.get('click')({ isTrusted: false, eventPhase: 2 });
+  apply();
+  const click = { isTrusted: true, eventPhase: 2 };
+  listeners.get('click')(click);
+  click.eventPhase = 0;
+  prepare();
+  assert.deepEqual(requests, []);
+  listeners.get('click')({ isTrusted: true, eventPhase: 2 });
+  prepare();
+  apply();
+  listeners.get('click')({ isTrusted: true, eventPhase: 2 });
+  apply();
+  assert.deepEqual(requests, [['prepare', 'v1.2.3'], ['install']]);
+});
+
 test('synchronous revision, JSON envelope, CAS and independent migration storage', () => {
   const { promptManagerStore: store, localStorage: storage } = documentAt(page);
   assert.equal(store.read(), '{"revision":0,"data":null}');

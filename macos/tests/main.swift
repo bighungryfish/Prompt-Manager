@@ -57,6 +57,10 @@ func runSmoke() throws {
     }
     try require(try evaluate("window.pmInitialRead") as? String == #"{"revision":0,"data":null}"#,
                 "Bridge unavailable before dist scripts")
+    try require(try evaluate("""
+        typeof promptManagerUpdater.prepare === 'function' && typeof promptManagerUpdater.install === 'function' &&
+        !window.webkit?.messageHandlers?.pmUpdater
+        """) as? Bool == true, "Updater contract or isolated native handler missing")
     try require(try evaluate("JSON.parse(promptManagerStore.read()).data.projects.length") as? Int == 0,
                 "Fresh workspace should be empty")
     // Create the clipboard fixture through the same UI a new user sees.
@@ -82,26 +86,43 @@ func runSmoke() throws {
         window.makeKeyAndOrderFront(nil)
         window.makeFirstResponder(host.webView)
         let expected = try evaluate("JSON.parse(promptManagerStore.read()).data.projects[0].prompts[0].body") as? String
-        guard let expected = expected, !expected.isEmpty,
-              let point = try evaluate("""
+        guard let expected = expected, !expected.isEmpty else { throw WorkspaceError("Copy fixture unavailable") }
+        func click(_ selector: String) throws {
+            guard let point = try evaluate("""
                 (() => {
-                  const button = document.querySelector('#copy-prompt');
+                  const button = document.querySelector('\(selector)');
                   button.scrollIntoView({block: 'center'});
                   const r = button.getBoundingClientRect();
                   return [r.x + r.width / 2, r.y + r.height / 2];
                 })()
-                """) as? [NSNumber], point.count == 2 else { throw WorkspaceError("Copy Draft unavailable") }
-        let y = CGFloat(point[1].doubleValue)
-        let local = NSPoint(x: CGFloat(point[0].doubleValue),
+                """) as? [NSNumber], point.count == 2 else { throw WorkspaceError("Button unavailable") }
+            let y = CGFloat(point[1].doubleValue)
+            let local = NSPoint(x: CGFloat(point[0].doubleValue),
                             y: host.webView.isFlipped ? y : host.webView.bounds.height - y)
-        let location = host.webView.convert(local, to: nil)
-        NSPasteboard.general.clearContents()
-        for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
-            guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
-                timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
-                context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { throw WorkspaceError("Missing click event") }
-            NSApp.sendEvent(event)
+            let location = host.webView.convert(local, to: nil)
+            for type in [NSEvent.EventType.leftMouseDown, .leftMouseUp] {
+                guard let event = NSEvent.mouseEvent(with: type, location: location, modifierFlags: [],
+                    timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
+                    context: nil, eventNumber: 1, clickCount: 1, pressure: 1) else { throw WorkspaceError("Missing click event") }
+                NSApp.sendEvent(event)
+            }
         }
+        _ = try evaluate("""
+            const updateProbe = document.createElement('button');
+            updateProbe.id = 'pm-smoke-update';
+            updateProbe.style.cssText = 'position:fixed;top:8px;left:8px;z-index:2147483647';
+            updateProbe.textContent = 'Test update';
+            updateProbe.onclick = () => promptManagerUpdater.prepare('invalid');
+            window.addEventListener('pm-update', event => { window.pmSmokeUpdate = event.detail; }, { once: true });
+            document.body.append(updateProbe);
+            """)
+        try click("#pm-smoke-update")
+        try waitFor("trusted click and native update error event") {
+            (try? evaluate("window.pmSmokeUpdate?.state === 'error' && pmSmokeUpdate.message.includes('版本标签')") as? Bool) == true
+        }
+        _ = try evaluate("updateProbe.remove()")
+        NSPasteboard.general.clearContents()
+        try click("#copy-prompt")
         try waitFor("copy button to system pasteboard") { NSPasteboard.general.string(forType: .string) == expected }
         _ = try evaluate("const field = document.createElement('textarea'); document.body.append(field); field.focus(); void 0")
         try require(NSApp.sendAction(NSSelectorFromString("paste:"), to: nil, from: nil), "Paste action unavailable")
