@@ -40,6 +40,7 @@ internal sealed class WorkspaceWindow : Form
     private readonly WebView2 view = new WebView2();
     private readonly WorkspaceCaption caption;
     private WorkspaceStore store;
+    private DesktopUpdater updater;
     internal const int ResizeEdge = 4;
     private bool? pageCanResize;
 
@@ -110,7 +111,17 @@ internal sealed class WorkspaceWindow : Form
     private void HandleFrameMessage(object sender, CoreWebView2WebMessageReceivedEventArgs e)
     {
         if (e.Source != StartUrl) return;
-        string command = e.TryGetWebMessageAsString();
+        string command;
+        try { command = e.TryGetWebMessageAsString(); }
+        catch (ArgumentException) { return; }
+        catch (InvalidOperationException) { return; }
+        if (command == "update-install") { updater.Install(); return; }
+        if (command == "update-installing-shown") { updater.InstallingShown(); return; }
+        const string prepare = "update-prepare:";
+        if (command.StartsWith(prepare, StringComparison.Ordinal)) {
+            updater.Prepare(command.Substring(prepare.Length));
+            return;
+        }
         if (command == "frame-ready") {
             pageCanResize = null;
             PublishResizeState();
@@ -202,6 +213,7 @@ internal sealed class WorkspaceWindow : Form
             await view.EnsureCoreWebView2Async(environment);
             if (IsDisposed) return;
             var core = view.CoreWebView2;
+            updater = new DesktopUpdater(core.PostWebMessageAsJson, () => BeginInvoke(new Action(Close)));
             store = new WorkspaceStore();
             core.AddHostObjectToScript("workspace", store);
             await core.AddScriptToExecuteOnDocumentCreatedAsync(
@@ -228,6 +240,7 @@ internal sealed class WorkspaceWindow : Form
     protected override void OnFormClosed(FormClosedEventArgs e)
     {
         base.OnFormClosed(e);
+        if (updater != null) updater.Dispose();
         if (store != null) store.Dispose();
     }
 

@@ -60,19 +60,28 @@ $manifest.assembly.assemblyIdentity.version = $fileVersion
 $manifestPath = Join-Path $build 'client.manifest'
 $manifest.Save($manifestPath)
 $page = $page.Replace('</head>', '<link rel="stylesheet" href="frame.css"></head>')
-$page = $page.Replace('</body>', '<script src="frame.js"></script></body>')
+$settingsScript = '<script src="settings.js"></script>'
+if (!$page.Contains($settingsScript)) { throw 'Missing settings script' }
+$page = $page.Replace($settingsScript, '<script src="frame.js"></script>' + $settingsScript)
 [IO.File]::WriteAllText($pagePath, $page)
 Copy-Item -LiteralPath "$repo/editor/THIRD-PARTY-LICENSES.txt" -Destination $licenses -Force
 Copy-Item -LiteralPath "$repo/LICENSE" -Destination $release -Force
 $compiler = Join-Path $env:WINDIR 'Microsoft.NET/Framework64/v4.0.30319/csc.exe'
+$worker = Join-Path $build 'UpdateWorker.exe'
+& $compiler /nologo /target:exe /platform:x64 /optimize+ /codepage:65001 "/out:$worker" "/win32manifest:$manifestPath" `
+    /reference:System.IO.Compression.dll /reference:System.Web.Extensions.dll /reference:System.Windows.Forms.dll `
+    "$PSScriptRoot\UpdateWorker.cs" "$PSScriptRoot\WindowsPayload.cs" "$PSScriptRoot\OfficialRelease.cs"
+if ($LASTEXITCODE -ne 0) { throw 'Update worker compilation failed.' }
 $compilerArgs = @(
     '/nologo', '/target:winexe', '/platform:x64', '/optimize+', '/codepage:65001'
     "/out:$release\Prompt Manager.exe", "/win32manifest:$manifestPath"
     "/win32icon:$PSScriptRoot\PromptManager.ico"
     '/reference:System.Windows.Forms.dll', '/reference:System.Drawing.dll'
+    '/reference:System.Web.Extensions.dll', "/resource:$worker,UpdateWorker.exe"
     "/reference:$release\Microsoft.Web.WebView2.Core.dll"
     "/reference:$release\Microsoft.Web.WebView2.WinForms.dll"
     "$PSScriptRoot\PromptManager.cs"
+    "$PSScriptRoot\OfficialRelease.cs", "$PSScriptRoot\DesktopUpdater.cs"
     "$PSScriptRoot\WindowChrome.cs"
     "$PSScriptRoot\WorkspaceStore.cs", $versionInfo
 )
